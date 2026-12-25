@@ -3832,7 +3832,8 @@ def build_views_and_dock():
                 else:
                     path_state["view"] = False
                     set_surgery_stage(self.btn_table.isChecked())
-                    self._on_pose_changed()  # back to the operating-position camera
+                    if surg_state["shown"]:
+                        self._on_pose_changed()  # back to the operating-position camera
 
             def _on_path_clear(self):
                 inode = slicer.app.applicationLogic().GetInteractionNode()

@@ -1350,6 +1350,31 @@ def segment_distance(points, entry, target):
     return np.linalg.norm(pts - closest, axis=1), depth
 
 
+def _closest_to_segment(pts, entry, target):
+    """Exact (min_dist_mm, depth_mm, closest_point) using a lossless AABB prefilter on large clouds."""
+    e = np.asarray(entry, dtype=float)
+    t = np.asarray(target, dtype=float)
+    if float(np.linalg.norm(t - e)) < 1e-6:
+        raise ValueError("Điểm vào trùng điểm đích.")
+    cand = pts
+    if len(pts) > 4096:
+        stride = max(1, len(pts) // 1024)
+        sample_d, _ = segment_distance(pts[::stride], e, t)
+        pad = float(sample_d.min()) + 1e-9
+        lo = np.minimum(e, t) - pad
+        hi = np.maximum(e, t) + pad
+        mask = (
+            (pts[:, 0] >= lo[0]) & (pts[:, 0] <= hi[0])
+            & (pts[:, 1] >= lo[1]) & (pts[:, 1] <= hi[1])
+            & (pts[:, 2] >= lo[2]) & (pts[:, 2] <= hi[2])
+        )
+        if np.any(mask):
+            cand = pts[mask]
+    dist, depth = segment_distance(cand, e, t)
+    i = int(np.argmin(dist))
+    return float(dist[i]), float(depth[i]), cand[i].copy()
+
+
 def corridor_clearance(entry, target, diameter_mm, structures, near_mm=NEAR_MM):
     """Clearance of every structure from the corridor, closest first.
 
@@ -1365,12 +1390,11 @@ def corridor_clearance(entry, target, diameter_mm, structures, near_mm=NEAR_MM):
         pts = np.asarray(points, dtype=float).reshape(-1, 3)
         if not len(pts):
             continue
-        dist, depth = segment_distance(pts, entry, target)
-        i = int(np.argmin(dist))
-        clearance = float(dist[i]) - radius
+        min_dist, best_depth, best_pt = _closest_to_segment(pts, entry, target)
+        clearance = min_dist - radius
         status = "inside" if clearance <= 0.0 else ("near" if clearance <= near_mm else "clear")
-        rows.append({"name": name, "clearance_mm": round(clearance, 1), "depth_mm": round(float(depth[i]), 1),
-                     "status": status, "point": pts[i].copy()})
+        rows.append({"name": name, "clearance_mm": round(clearance, 1), "depth_mm": round(best_depth, 1),
+                     "status": status, "point": best_pt})
     rows.sort(key=lambda row: row["clearance_mm"])
     return rows
 

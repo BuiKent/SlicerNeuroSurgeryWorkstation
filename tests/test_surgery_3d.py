@@ -560,6 +560,24 @@ class CustomPathTest(unittest.TestCase):
         self.assertAlmostEqual(float(np.dot(up, pos - focal)), 0.0, places=9)
         self.assertAlmostEqual(float(np.linalg.norm(up)), 1.0, places=9)
 
+    def test_corridor_clearance_aabb_prefilter_matches_bruteforce_on_large_cloud(self):
+        rng = np.random.default_rng(42)
+        entry = np.array([40.0, 25.0, 80.0])
+        target = np.array([5.0, -10.0, 15.0])
+        cloud_near = rng.uniform(-90.0, 90.0, size=(50000, 3))
+        # Inject one exact closest point NOT on a stride boundary so only the full scan finds it.
+        cloud_near[137] = np.array([22.5, 7.5, 47.5]) + np.array([3.2, 0.0, 0.0])
+        cloud_far = rng.uniform(-120.0, -40.0, size=(20000, 3))
+        structures = {"Near": cloud_near, "Far": cloud_far}
+        rows = s3.corridor_clearance(entry, target, 10.0, structures)
+        by_name = {r["name"]: r for r in rows}
+        for name, pts in structures.items():
+            d, dep = s3.segment_distance(pts, entry, target)
+            idx = int(np.argmin(d))
+            self.assertAlmostEqual(by_name[name]["clearance_mm"], round(float(d[idx]) - 5.0, 1), places=6)
+            self.assertAlmostEqual(by_name[name]["depth_mm"], round(float(dep[idx]), 1), places=6)
+            np.testing.assert_allclose(by_name[name]["point"], pts[idx], atol=1e-12)
+
 
 if __name__ == "__main__":
     unittest.main()
