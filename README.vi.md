@@ -2,12 +2,14 @@
 
 [English](README.md) | **Tiếng Việt**
 
-[![CI](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/actions/workflows/ci.yml/badge.svg)](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/actions/workflows/ci.yml/badge.svg)](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.txt)
 [![3D Slicer 5.x](https://img.shields.io/badge/3D%20Slicer-5.x-blue.svg)](https://download.slicer.org)
 [![Ngôn ngữ: VI | EN](https://img.shields.io/badge/UI-Ti%E1%BA%BFng%20Vi%E1%BB%87t%20%7C%20English-orange.svg)](#đổi-ngôn-ngữ-giao-diện-việt--anh)
 
 Bộ công cụ song ngữ (Việt / Anh) xây dựng trên **3D Slicer** (đã kiểm thử trên 3D Slicer 5.12.4) cho quy trình lập kế hoạch phẫu thuật u não: tách u bằng AI cục bộ, đo thể tích và đường kính kiểu RANO, dựng mạch máu/vỏ não/xương sọ, dựng bó sợi chất trắng DTI (UKF 2-Tensor + HCP842), mô phỏng mở sọ & điện cực SEEG, cắt gọt giải phẫu 3D theo từng lớp và xuất ảnh/video xoay 360°.
+
+Tên extension trong Slicer: **`NeuroSurgeryWorkstation`** (mô-đun `TramUNao`, hiện tên *Trạm U Não*).
 
 > **Lưu ý về phạm vi sử dụng**
 > Phần mềm phục vụ nghiên cứu, đào tạo và trực quan hóa phẫu thuật thần kinh. Đây không phải thiết bị y tế được chứng nhận lâm sàng (FDA/CE) và không thay thế quyết định chuyên môn của bác sĩ. Mọi phân đoạn AI, phép đo và khoảng cách bó sợi phải được kiểm tra lại trên từng lát cắt trước khi tham khảo.
@@ -148,7 +150,7 @@ Kiểm thử tích hợp mô-đun trong 3D Slicer chạy ẩn (`TramUNaoTest`):
 
 ## Góp ý, báo lỗi và bảo mật dữ liệu
 
-- Báo lỗi, đề xuất tính năng: [GitHub Issues](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/issues). Ghi kèm phiên bản Slicer, hệ điều hành và nội dung cửa sổ Python.
+- Báo lỗi, đề xuất tính năng: [GitHub Issues](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/issues). Ghi kèm phiên bản Slicer, hệ điều hành và nội dung cửa sổ Python.
 - **Không đính kèm dữ liệu người bệnh** (DICOM, ảnh chụp có tên hay khuôn mặt, ảnh dựng 3D đầu của người bệnh thật). Hãy tái hiện lỗi trên dữ liệu mẫu công khai của Slicer (mô-đun `Sample Data`, ví dụ `MRBrainTumor1`).
 - Hoan nghênh pull request; xem thêm [CONTRIBUTING.md](CONTRIBUTING.md) và [CHANGELOG.md](CHANGELOG.md), chạy bộ kiểm thử ở trên trước khi gửi.
 
@@ -176,4 +178,4 @@ Nếu bộ công cụ này hữu ích cho công việc nghiên cứu hoặc đà
 Phát triển bởi **ThS.BSNT. Bùi Văn Sơn**, Khoa Ngoại Thần kinh và Cột sống, Bệnh viện Đại học Y Hà Nội.
 
 - Liên hệ: **superkent.bui@gmail.com**
-- Phát hành theo giấy phép **MIT**: xem [LICENSE](LICENSE) và [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+- Phát hành theo giấy phép **MIT**: xem [LICENSE](LICENSE.txt) và [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

@@ -2,13 +2,15 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-[![CI](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/actions/workflows/ci.yml/badge.svg)](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/actions/workflows/ci.yml/badge.svg)](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.txt)
 [![3D Slicer 5.x](https://img.shields.io/badge/3D%20Slicer-5.x-blue.svg)](https://download.slicer.org)
 [![Languages: EN | VI](https://img.shields.io/badge/UI-English%20%7C%20Ti%E1%BA%BFng%20Vi%E1%BB%87t-orange.svg)](#language-switching-english--vietnamese)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#installation)
 
 A bilingual (English / Vietnamese) neurosurgical planning workstation built on **3D Slicer** (tested on 3D Slicer 5.12.4). It pairs a 9-step floating workflow module (**Brain Tumor Station** / `TramUNao`) with a minimal dark-background 3D surgical viewer (`Neuro3DFloatingPanel`) for brain tumors, vessels, white-matter tracts, craniotomy windows, SEEG trajectories, layer-by-layer 3D carving, and turntable media export.
+
+Slicer extension name: **`NeuroSurgeryWorkstation`** (module `TramUNao`, shown as *Brain Tumor Station*).
 
 > **Research & Educational Use Notice**
 > This software is provided for research, surgical education, and visualization. It is not a certified medical device (not FDA-cleared or CE-marked) and must not be used as the sole basis for clinical diagnosis or treatment decisions. All automated segmentations, measurements, and tract distances require slice-by-slice verification by a qualified clinician.
@@ -169,7 +171,7 @@ Headless Slicer module self-test (`TramUNaoTest`, drives real buttons on synthet
 │   ├── Resources/Icons/TramUNao.png
 │   └── TramUNaoLib/                # ai_tumor, hd_bet_mask, measurements, scene_media, series_roles, surgery_3d, ui_text
 ├── CMakeLists.txt                  # Slicer Extension CMake packaging
-├── NeuroSurgeryWorkstation.s4ext   # Template descriptor for Slicer/ExtensionsIndex
+├── NeuroSurgeryWorkstation.json    # Catalog entry for Slicer/ExtensionsIndex (JSON schema v1.0.1)
 ├── NeuroSurgeryWorkstation.png     # 128x128 Slicer extension icon
 ├── 00_segment_tumor_vessels_skull.py
 ├── 01_tractography_pipeline.py
@@ -190,7 +192,7 @@ Headless Slicer module self-test (`TramUNaoTest`, drives real buttons on synthet
 ├── viet_hoa/                       # Vietnamese translation toolkit for 3D Slicer core UI
 ├── tests/                          # Unit tests
 ├── QUY_TAC_VA_CAI_DAT.md           # Technical notes & Slicer engineering conventions (Vietnamese)
-├── LICENSE                         # MIT License
+├── LICENSE.txt                     # MIT License
 └── THIRD_PARTY_LICENSES.md         # Third-party attributions & licenses
 ```
 
@@ -198,7 +200,7 @@ Headless Slicer module self-test (`TramUNaoTest`, drives real buttons on synthet
 
 ## Contributing, Bugs and Privacy
 
-- Bug reports and feature requests: [GitHub Issues](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/issues). Please include your Slicer version, operating system and the Python console output.
+- Bug reports and feature requests: [GitHub Issues](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/issues). Please include your Slicer version, operating system and the Python console output.
 - **Never attach patient data** (DICOM, screenshots with names or faces, 3D head reconstructions of real patients) to an issue. Reproduce the problem on Slicer's public sample data (`Sample Data` module, e.g. `MRBrainTumor1`) instead.
 - Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and run the tests above before opening one.
 
@@ -226,4 +228,4 @@ If this workstation helps your research or neurosurgical training, you can suppo
 Created by **Son Van Bui, MD, MSc** (Department of Neurosurgery and Spine Surgery, Hanoi Medical University Hospital, Vietnam).
 
 - Contact: **superkent.bui@gmail.com**
-- Licensed under the **MIT License**: see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+- Licensed under the **MIT License**: see [LICENSE](LICENSE.txt) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

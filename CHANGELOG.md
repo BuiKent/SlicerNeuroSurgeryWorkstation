@@ -2,6 +2,15 @@
 
 All notable changes to **3D Slicer Brain Tumor Surgery Workstation** are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Repository renamed `SlicerNeuroSurgeryWorkstation` (ExtensionsIndex asks for Slicer + extension name; GitHub redirects the old URL) and `LICENSE` renamed `LICENSE.txt`.
+
+### Fixed
+- Slicer ExtensionsIndex catalog entry: `NeuroSurgeryWorkstation.s4ext` replaced by `NeuroSurgeryWorkstation.json` (the index accepts only JSON entries against `slicer-extension-catalog-entry-schema-v1.0.1`); dependencies and category match `CMakeLists.txt`.
+- CI privacy check rewritten as `.github/scripts/check_hygiene.py` with generic rules (user-profile paths, access tokens, any email outside the published contacts). The 1.0.0 workflow spelled out the personal strings it was meant to guard and skipped its own file.
+
 ## [1.0.0] - 2026-12-25
 
 ### Added

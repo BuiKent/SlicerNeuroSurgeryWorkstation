@@ -58,33 +58,14 @@ jobs:
           assert pathlib.Path('TramUNao/CMakeLists.txt').is_file()
           assert pathlib.Path('NeuroSurgeryWorkstation.png').is_file()
           assert pathlib.Path('TramUNao/Resources/Icons/TramUNao.png').is_file()
+          import json
+          entry = json.loads(pathlib.Path('NeuroSurgeryWorkstation.json').read_text(encoding='utf-8'))
+          cmake = pathlib.Path('CMakeLists.txt').read_text(encoding='utf-8')
+          deps = cmake.split('set(EXTENSION_DEPENDS')[1].split(chr(34))[1].split()
+          assert entry['build_dependencies'] == deps, (entry['build_dependencies'], deps)
+          assert entry['scm_url'].endswith('.git') and entry['tier'] in (1, 3, 5), entry
           print('CITATION.cff and Slicer extension files valid.')
           "
 
-      - name: Privacy and hygiene check (no patient identifiers or machine paths)
-        run: |
-          python -c "
-          import pathlib, re, sys
-          bad = re.compile(
-              r'AndroidStudioProjects|ctkDICOM-Database|DCom JPG PACS|C:\\\\Users\\\\SuperK|'
-              r'PatientName\s*=|gho_[A-Za-z0-9]{20,}|buison\.hmuh@gmail\.com'
-          )
-          skip = {'goc', 'dau_ra', 'can_dich', 'ban_dich', '__pycache__', '.git'}
-          exts = {'.py', '.md', '.bat', '.sh', '.cff', '.yml', '.yaml', '.txt', '.s4ext'}
-          hits = []
-          for p in pathlib.Path('.').rglob('*'):
-              if not p.is_file() or p.suffix.lower() not in exts:
-                  continue
-              if any(part in skip for part in p.parts):
-                  continue
-              if p.name == 'ci.yml':
-                  continue
-              text = p.read_text(encoding='utf-8', errors='ignore')
-              for lineno, line in enumerate(text.splitlines(), 1):
-                  if bad.search(line):
-                      hits.append(f'{p}:{lineno}: {line.strip()}')
-          if hits:
-              print('HYGIENE VIOLATION:\n' + '\n'.join(hits), file=sys.stderr)
-              sys.exit(1)
-          print('Hygiene check passed (0 hits).')
-          "
+      - name: Privacy and hygiene check (no machine paths, tokens or stray emails)
+        run: python .github/scripts/check_hygiene.py .

@@ -13,7 +13,7 @@ authors:
     given-names: "Son Van"
     affiliation: "Department of Neurosurgery and Spine Surgery, Hanoi Medical University Hospital, Hanoi, Vietnam"
     email: "superkent.bui@gmail.com"
-repository-code: "https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation"
+repository-code: "https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation"
 license: MIT
 keywords:
   - 3D Slicer

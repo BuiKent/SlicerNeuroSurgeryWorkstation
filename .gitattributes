@@ -12,7 +12,7 @@
 *.yaml text eol=lf
 *.cff text eol=lf
 *.txt text eol=lf
-*.s4ext text eol=lf
+*.json text eol=lf
 CMakeLists.txt text eol=lf
 
 # Binary assets
