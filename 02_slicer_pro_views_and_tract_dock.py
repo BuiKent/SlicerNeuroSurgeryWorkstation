@@ -1625,6 +1625,7 @@ def build_views_and_dock():
         "cut": None, "shown": False, "picker": None, "tags": {}, "interactor": None,
         "stroke_key": None, "last_ball": None, "update_pending": False,
         "pen_mm": float(surgery.DEFAULT_PEN_MM) if surgery is not None else 5.0,
+        "stage": None, "stage_on": True, "full_body": False,
     }
 
     def _surgery_layer_polys():
@@ -1672,6 +1673,40 @@ def build_views_and_dock():
         surg_state["picker"] = surgery.make_picker(cut.actors())
         return cut, ""
 
+    def ensure_surgical_stage():
+        """Operating table, draped torso, neck and head clamp sized to this patient's head."""
+        if surg_state["stage"] is not None:
+            return surg_state["stage"]
+        if surgery is None or surg_state["cut"] is None:
+            return None
+        layers = surg_state["cut"].ordered()
+        if not layers:
+            return None
+        surg_state["stage"] = surgery.SurgicalStage(layers[0].points)
+        return surg_state["stage"]
+
+    def set_surgery_stage(on):
+        """Show or hide the operating table, body and Mayfield clamp on the 3D renderer."""
+        v, ren = _get_3d_view_and_renderer()
+        if not on or not surg_state["shown"]:
+            stage = surg_state["stage"]
+            if stage is not None and ren is not None:
+                for actor in stage.actors():
+                    ren.RemoveActor(actor)
+            if v is not None:
+                v.forceRender()
+            return False
+        if ren is None:
+            return False
+        stage = ensure_surgical_stage()
+        if stage is None:
+            return False
+        for actor in stage.actors():
+            if not ren.HasViewProp(actor):
+                ren.AddActor(actor)
+        v.forceRender()
+        return True
+
     def set_surgery_layers(on):
         """Show the cut layers (in place of node 2's scalp, skull and cortex) or take them away.
 
@@ -1681,6 +1716,7 @@ def build_views_and_dock():
         v, ren = _get_3d_view_and_renderer()
         if not on:
             set_pen(False)
+            set_surgery_stage(False)
             cut = surg_state["cut"]
             if cut is not None and ren is not None:
                 for actor in cut.actors():
@@ -1698,6 +1734,8 @@ def build_views_and_dock():
             if not ren.HasViewProp(actor):
                 ren.AddActor(actor)
         surg_state["shown"] = True
+        if surg_state["stage_on"]:
+            set_surgery_stage(True)
         v.forceRender()
         return True, ", ".join(surgery.LAYER_LABELS[layer.key] for layer in cut.ordered())
 
@@ -1784,19 +1822,36 @@ def build_views_and_dock():
         return True
 
     def apply_surgical_pose(position, turn_deg, flex_deg, tilt_deg):
-        """Camera where the surgeon's eye is for this position, aimed at the target. Returns the label."""
+        """Update table/body pose and set camera (surgeon close-up or full-body overview)."""
         v, ren = _get_3d_view_and_renderer()
         if v is None or ren is None or surgery is None:
             return ""
+        stage = surg_state["stage"]
+        if stage is not None:
+            stage.set_pose(position, turn_deg, flex_deg, tilt_deg)
         cam = ren.GetActiveCamera()
         cut = surg_state["cut"]
-        focal = cut.target if cut is not None and cut.target is not None else np.array([cx, cy, cz], dtype=float)
-        if cut is not None:
-            # Whole head in the picture, aimed at the target (outermost layer's points).
-            distance = surgery.fit_distance(cut.ordered()[0].points[::50], focal, cam.GetViewAngle())
+        if surg_state["full_body"] and stage is not None and surg_state["stage_on"]:
+            rw = v.renderWindow()
+            w, h = rw.GetSize() if rw is not None else (1280, 720)
+            aspect = float(w) / float(max(1, h))
+            pos, focal, up = surgery.overview_camera(
+                position,
+                stage.overview_points_head(),
+                view_angle_deg=cam.GetViewAngle(),
+                aspect=aspect,
+                turn_deg=turn_deg,
+                flex_deg=flex_deg,
+                tilt_deg=tilt_deg,
+            )
         else:
-            distance = min(700.0, max(280.0, cam.GetDistance()))
-        pos, up, _ceiling = surgery.surgical_camera(position, focal, distance, turn_deg, flex_deg, tilt_deg)
+            focal = cut.target if cut is not None and cut.target is not None else np.array([cx, cy, cz], dtype=float)
+            if cut is not None:
+                # Whole head in the picture, aimed at the target (outermost layer's points).
+                distance = surgery.fit_distance(cut.ordered()[0].points[::50], focal, cam.GetViewAngle())
+            else:
+                distance = min(700.0, max(280.0, cam.GetDistance()))
+            pos, up, _ceiling = surgery.surgical_camera(position, focal, distance, turn_deg, flex_deg, tilt_deg)
         cam.SetFocalPoint(*[float(c) for c in focal])
         cam.SetPosition(*[float(c) for c in pos])
         cam.SetViewUp(*[float(c) for c in up])
@@ -2138,6 +2193,22 @@ def build_views_and_dock():
                 self.lbl_open.setText("Nguyên vẹn")
                 self.sl_window, self.lbl_window = _slider_row("Cửa sổ:", 15, 60, 30, self._on_window_changed)
                 self.lbl_window.setText("30 mm")
+
+                r_stage = qt.QHBoxLayout()
+                r_stage.setSpacing(4)
+                self.btn_table = qt.QPushButton("Bàn mổ")
+                self.btn_table.setCheckable(True)
+                self.btn_table.setChecked(True)
+                self.btn_table.setEnabled(surg_ok)
+                self.btn_table.toggled.connect(self._on_table_toggled)
+                r_stage.addWidget(self.btn_table)
+                self.btn_full_body = qt.QPushButton("Toàn thân")
+                self.btn_full_body.setCheckable(True)
+                self.btn_full_body.setChecked(False)
+                self.btn_full_body.setEnabled(surg_ok)
+                self.btn_full_body.toggled.connect(self._on_full_body_toggled)
+                r_stage.addWidget(self.btn_full_body)
+                l_surg.addLayout(r_stage)
 
                 r_pos = qt.QHBoxLayout()
                 r_pos.setSpacing(4)
@@ -3521,6 +3592,47 @@ def build_views_and_dock():
                     return
                 apply_surgical_pose(*self._pose_args())
                 self._surgery_caption()
+
+            def _on_table_toggled(self, on):
+                if self._recording or surgery is None:
+                    return
+                surg_state["stage_on"] = bool(on)
+                if on:
+                    if not self._enter_surgery():
+                        self.btn_table.blockSignals(True)
+                        self.btn_table.setChecked(False)
+                        self.btn_table.blockSignals(False)
+                        surg_state["stage_on"] = False
+                        return
+                    set_surgery_stage(True)
+                    apply_surgical_pose(*self._pose_args())
+                else:
+                    if self.btn_full_body.isChecked():
+                        self.btn_full_body.blockSignals(True)
+                        self.btn_full_body.setChecked(False)
+                        self.btn_full_body.blockSignals(False)
+                        surg_state["full_body"] = False
+                    set_surgery_stage(False)
+                    if surg_state["shown"]:
+                        apply_surgical_pose(*self._pose_args())
+
+            def _on_full_body_toggled(self, on):
+                if self._recording or surgery is None:
+                    return
+                if on:
+                    if not self._enter_surgery():
+                        self.btn_full_body.blockSignals(True)
+                        self.btn_full_body.setChecked(False)
+                        self.btn_full_body.blockSignals(False)
+                        return
+                    if not surg_state["stage_on"]:
+                        surg_state["stage_on"] = True
+                        self.btn_table.blockSignals(True)
+                        self.btn_table.setChecked(True)
+                        self.btn_table.blockSignals(False)
+                        set_surgery_stage(True)
+                surg_state["full_body"] = bool(on)
+                apply_surgical_pose(*self._pose_args())
 
             def _on_open_level(self, level):
                 if self._recording:

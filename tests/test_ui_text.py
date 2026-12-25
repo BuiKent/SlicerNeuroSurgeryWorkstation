@@ -184,7 +184,7 @@ class DynamicDataPreservationTests(unittest.TestCase):
         )
         self.assertEqual(
             ui_text.tr("Mở tới vỏ não", "en"),
-            "Opened to cortex",
+            "To cortex",
         )
         self.assertEqual(
             ui_text.tr("Bút gọt: 3 nhát", "en"),

@@ -33,7 +33,7 @@ Chạy dưới dạng menu nổi thu gọn (`340 px`, phím `N` ẩn/hiện) ho�
   - `Bó sợi + u`: hiển thị các bó sợi kèm chú thích khoảng cách gần u nhất tính trực tiếp trên cảnh hiện tại.
   - Lưu ảnh PNG và video xoay 360° MP4 H.264 (cần `ffmpeg`).
 - **Mổ 3D (`surgery_3d.py`)**:
-  - 4 lớp cắt được (`Da đầu`, `Xương sọ`, `Vỏ não`, `Chất trắng`), thanh `Mở lớp` 0 → 4, `Bút gọt` (`3 / 5 / 8 / 12 mm`) bằng chuột trái có hoàn tác/xóa gọt, và tư thế đầu phẫu thuật (`Nằm ngửa`, `Nằm sấp`, `Nằm nghiêng trái/phải`, `Ngồi` kèm góc xoay/cúi/nghiêng).
+  - 4 lớp cắt được (`Da đầu`, `Xương sọ`, `Vỏ não`, `Chất trắng`), thanh `Mở lớp` 0 → 4, `Bút gọt` (`3 / 5 / 8 / 12 mm`) bằng chuột trái có hoàn tác/xóa gọt, và tư thế đầu phẫu thuật (`Nằm ngửa`, `Nằm sấp`, `Nằm nghiêng trái/phải`, `Ngồi` kèm góc xoay/cúi/nghiêng) đi kèm thân người phủ khăn mổ, cổ nối uốn theo góc xoay, bàn mổ và kẹp đầu Mayfield (`Bàn mổ`, `Toàn thân`).
 
 ---
 

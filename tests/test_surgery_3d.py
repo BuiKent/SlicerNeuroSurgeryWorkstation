@@ -333,5 +333,115 @@ class PositionTest(unittest.TestCase):
         self.assertGreater(entry[1], 89.0)
 
 
+@unittest.skipIf(vtk is None, "needs VTK (run with PythonSlicer)")
+class SurgicalStageTest(unittest.TestCase):
+    def _world_points(self, actor):
+        poly = actor.GetMapper().GetInput()
+        pts = vtk_to_numpy(poly.GetPoints().GetData()).astype(float)
+        mat = actor.GetUserMatrix()
+        if mat is None:
+            return pts
+        m = np.array([[mat.GetElement(r, c) for c in range(4)] for r in range(4)], dtype=float)
+        return pts @ m[:3, :3].T + m[:3, 3][None, :]
+
+    def test_all_five_positions_build_unpickable_table_and_body(self):
+        head = _sphere(90.0, res=48)
+        stage = s3.SurgicalStage(_points(head))
+        self.assertEqual(len(stage.actors()), 9)
+        for actor in stage.actors():
+            self.assertEqual(actor.GetPickable(), 0)
+        for pos_key in s3.POSITION_KEYS:
+            stage.set_pose(pos_key, 0.0, 0.0, 0.0)
+            self.assertGreater(stage.drape_actor.GetMapper().GetInput().GetNumberOfPoints(), 100)
+            self.assertGreater(stage.pad_actor.GetMapper().GetInput().GetNumberOfPoints(), 20)
+            self.assertGreater(stage.neck_actor.GetMapper().GetInput().GetNumberOfPoints(), 50)
+            self.assertGreater(stage.clamp_actor.GetMapper().GetInput().GetNumberOfPoints(), 20)
+
+    def test_table_pad_sits_on_the_dependent_side_for_each_position(self):
+        head = _sphere(90.0, res=40)
+        stage = s3.SurgicalStage(_points(head))
+        # Supine: table pad below back (-y)
+        stage.set_pose("supine")
+        pad = self._world_points(stage.pad_actor)
+        self.assertLess(pad[:, 1].mean(), -100.0)
+        # Prone: table pad below chest (+y)
+        stage.set_pose("prone")
+        pad = self._world_points(stage.pad_actor)
+        self.assertGreater(pad[:, 1].mean(), 120.0)
+        # Lateral left: patient lies on left side (-x), table pad below -x
+        stage.set_pose("lateral_left")
+        pad = self._world_points(stage.pad_actor)
+        self.assertLess(pad[:, 0].mean(), -200.0)
+        # Lateral right: patient lies on right side (+x), table pad below +x
+        stage.set_pose("lateral_right")
+        pad = self._world_points(stage.pad_actor)
+        self.assertGreater(pad[:, 0].mean(), 200.0)
+        # Sitting: legs extend forward (+y) and backrest behind (-y)
+        stage.set_pose("sitting")
+        drape = self._world_points(stage.drape_actor)
+        self.assertGreater(drape[:, 1].max(), 300.0)
+        self.assertLess(drape[:, 2].min(), -700.0)
+
+    def test_head_rotation_keeps_neck_attached_and_moves_table_in_head_space(self):
+        head = _sphere(90.0, res=40)
+        stage = s3.SurgicalStage(_points(head))
+        stage.set_pose("supine", 0.0, 0.0, 0.0)
+        pad0 = self._world_points(stage.pad_actor)
+        stage.set_pose("supine", turn_deg=45.0, flex_deg=25.0, tilt_deg=-15.0)
+        pad1 = self._world_points(stage.pad_actor)
+        self.assertGreater(float(np.linalg.norm(pad1.mean(axis=0) - pad0.mean(axis=0))), 200.0)
+        # Neck top ring stays anchored inside the base of the head even under extreme rotation.
+        neck_pts = self._world_points(stage.neck_actor)
+        dist_to_top = np.linalg.norm(neck_pts - stage.frame["neck_top"][None, :], axis=1).min()
+        self.assertLess(dist_to_top, stage.frame["neck_rx"] + 15.0)
+
+    def test_overview_camera_renders_head_body_and_table_in_every_position(self):
+        head = _sphere(90.0, res=40)
+        head_actor = vtk.vtkActor()
+        hm = vtk.vtkPolyDataMapper()
+        hm.SetInputData(head)
+        head_actor.SetMapper(hm)
+        head_actor.GetProperty().SetColor(*s3.LAYER_RGB["scalp"])
+        stage = s3.SurgicalStage(_points(head))
+
+        ren = vtk.vtkRenderer()
+        ren.SetBackground(0.0, 0.0, 0.0)
+        ren.AddActor(head_actor)
+        for actor in stage.actors():
+            ren.AddActor(actor)
+        light = vtk.vtkLight()
+        light.SetLightTypeToHeadlight()
+        ren.AddLight(light)
+        rw = vtk.vtkRenderWindow()
+        rw.SetOffScreenRendering(1)
+        rw.SetSize(320, 200)
+        rw.AddRenderer(ren)
+        cam = ren.GetActiveCamera()
+
+        for pos_key in s3.POSITION_KEYS:
+            stage.set_pose(pos_key, turn_deg=20.0, flex_deg=10.0, tilt_deg=0.0)
+            cpos, cfocal, cup = s3.overview_camera(
+                pos_key, stage.overview_points_head(), view_angle_deg=cam.GetViewAngle(),
+                aspect=320.0 / 200.0, turn_deg=20.0, flex_deg=10.0, tilt_deg=0.0,
+            )
+            cam.SetPosition(*cpos)
+            cam.SetFocalPoint(*cfocal)
+            cam.SetViewUp(*cup)
+            ren.ResetCameraClippingRange()
+            rw.Render()
+            w2i = vtk.vtkWindowToImageFilter()
+            w2i.SetInput(rw)
+            w2i.SetInputBufferTypeToRGB()
+            w2i.ReadFrontBufferOff()
+            w2i.Update()
+            img = vtk_to_numpy(w2i.GetOutput().GetPointData().GetScalars()).reshape(200, 320, 3)
+            lit = (img.sum(axis=2) > 20)
+            # Substantial visible scene and clean dark margins around the border (not clipped off).
+            self.assertGreater(int(lit.sum()), 3000, f"{pos_key}: scene too small or missing")
+            border_lit = lit[0, :].mean() + lit[-1, :].mean() + lit[:, 0].mean() + lit[:, -1].mean()
+            self.assertLess(border_lit, 0.08, f"{pos_key}: stage clipped by viewport border ({border_lit:.3f})")
+        rw.Finalize()
+
+
 if __name__ == "__main__":
     unittest.main()

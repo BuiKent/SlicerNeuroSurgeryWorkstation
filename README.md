@@ -33,7 +33,7 @@ Available as a collapsible floating menu (`340 px`, toggle with `N`) or a standa
   - **Tracts + tumor**: All bundles with live-computed nearest-tract distance captions (min and P5 in mm).
   - Saves PNG snapshots and 360° H.264 turntable MP4 videos (requires `ffmpeg`).
 - **3D Surgery (`surgery_3d.py`)**:
-  - Four carvable layers (Scalp, Skull, Cortex, White matter), step-wise layer opening slider (0 to 4), left-mouse carving pen (`3 / 5 / 8 / 12 mm`) with undo/clear, and surgical head positioning camera (`Supine`, `Prone`, `Left/Right lateral`, `Sitting` with turn/flex/tilt angles).
+  - Four carvable layers (Scalp, Skull, Cortex, White matter), step-wise layer opening slider (0 to 4), left-mouse carving pen (`3 / 5 / 8 / 12 mm`) with undo/clear, and surgical head positioning (`Supine`, `Prone`, `Left/Right lateral`, `Sitting` with turn/flex/tilt angles) with an operating table, draped body, flexible neck, Mayfield head clamp (`OR table`), and full-body 3/4 view (`Full body`).
 
 ---
 
