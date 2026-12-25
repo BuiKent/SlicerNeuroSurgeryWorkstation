@@ -497,5 +497,69 @@ class SurgicalStageTest(unittest.TestCase):
             self.assertAlmostEqual(float(np.linalg.norm(ceil)), 1.0, places=5)
 
 
+def _vessel(x, depth_z, radius=1.5, half_len=40.0):
+    """Surface points of a straight vessel along y, crossing x at height depth_z."""
+    angles = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+    ys = np.linspace(-half_len, half_len, 81)
+    ring = np.stack([x + radius * np.cos(angles), np.zeros_like(angles), depth_z + radius * np.sin(angles)], 1)
+    return np.concatenate([ring + np.array([0.0, y, 0.0]) for y in ys])
+
+
+@unittest.skipIf(vtk is None, "needs VTK (run with PythonSlicer)")
+class CustomPathTest(unittest.TestCase):
+    """Entry at z 95, target at z 20 on the z axis: depth from the entry is 95 - z."""
+
+    def test_segment_distance_measures_to_the_nearest_end_beyond_the_path(self):
+        pts = [(4.0, 0.0, 60.0), (0.0, 3.0, 10.0), (0.0, 0.0, 100.0)]
+        dist, depth = s3.segment_distance(pts, ENTRY, TARGET)
+        np.testing.assert_allclose(dist, [4.0, np.hypot(3.0, 10.0), 5.0], atol=1e-9)
+        np.testing.assert_allclose(depth, [35.0, 75.0, 0.0], atol=1e-9)
+        with self.assertRaises(ValueError):
+            s3.segment_distance(pts, ENTRY, ENTRY)
+
+    def test_clearance_reports_inside_near_and_clear_with_depth(self):
+        structures = {
+            "Động mạch": _vessel(x=3.0, depth_z=50.0),   # surface 1.5 mm from the axis
+            "Tĩnh mạch": _vessel(x=9.5, depth_z=70.0),   # surface 8 mm from the axis
+            "Bó vỏ-tủy": _vessel(x=30.0, depth_z=40.0),
+            "Rỗng": np.zeros((0, 3)),
+            "Thiếu": None,
+        }
+        rows = s3.corridor_clearance(ENTRY, TARGET, 10.0, structures)
+        self.assertEqual([r["name"] for r in rows], ["Động mạch", "Tĩnh mạch", "Bó vỏ-tủy"])
+        artery, vein, tract = rows
+        self.assertEqual(artery["status"], "inside")
+        self.assertAlmostEqual(artery["clearance_mm"], -3.5, places=1)
+        self.assertAlmostEqual(artery["depth_mm"], 45.0, places=1)
+        self.assertEqual(vein["status"], "near")
+        self.assertAlmostEqual(vein["clearance_mm"], 3.0, places=1)
+        self.assertAlmostEqual(vein["depth_mm"], 25.0, places=1)
+        self.assertEqual(tract["status"], "clear")
+        self.assertEqual(s3.path_status(rows), "inside")
+        self.assertEqual(s3.path_status(rows[1:]), "near")
+        self.assertEqual(s3.path_status([]), "clear")
+        # A narrower corridor moves the artery out of the tube.
+        narrow = s3.corridor_clearance(ENTRY, TARGET, 2.0, {"Động mạch": structures["Động mạch"]})
+        self.assertEqual(narrow[0]["status"], "near")
+
+    def test_corridor_tube_has_the_diameter_and_length(self):
+        poly = s3.corridor_polydata(ENTRY, TARGET, 10.0)
+        x0, x1, y0, y1, z0, z1 = poly.GetBounds()
+        self.assertAlmostEqual(x1 - x0, 10.0, delta=0.1)
+        self.assertAlmostEqual(y1 - y0, 10.0, delta=0.1)
+        self.assertAlmostEqual(z1 - z0, 75.0, delta=0.1)
+        actor = s3.corridor_actor(ENTRY, TARGET, 10.0, status="inside")
+        self.assertEqual(actor.GetPickable(), 0)
+        self.assertEqual(tuple(round(c, 2) for c in actor.GetProperty().GetColor()), s3.PATH_RGB["inside"])
+        self.assertAlmostEqual(s3.path_length_mm(ENTRY, TARGET), 75.0)
+
+    def test_path_view_looks_down_the_path_from_outside(self):
+        pos, focal, up = s3.path_view_camera(ENTRY, TARGET, back_mm=100.0)
+        np.testing.assert_allclose(pos, (0.0, 0.0, 195.0), atol=1e-9)
+        np.testing.assert_allclose(focal, TARGET, atol=1e-9)
+        self.assertAlmostEqual(float(np.dot(up, pos - focal)), 0.0, places=9)
+        self.assertAlmostEqual(float(np.linalg.norm(up)), 1.0, places=9)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -323,6 +323,22 @@ EN = {
     "Nâng bàn:": "Bed up:",
     "Phẳng": "Flat",
     "Chưa có vị trí u để căn tư thế.": "No tumor location yet to align the position.",
+    # custom surgical path
+    "Hành lang:": "Corridor:",
+    "Vẽ": "Draw",
+    "Nhìn dọc": "Path view",
+    "Xoá": "Clear",
+    "Đường mổ tùy chỉnh": "Custom surgical path",
+    "Bấm điểm vào trên da đầu rồi điểm đích trong u, trên khung 3D hoặc lát cắt. Kéo hai điểm để sửa đường.":
+        "Click the entry on the scalp, then the target in the tumor, in the 3D view or on a slice. "
+        "Drag either point to adjust the path.",
+    "Chưa có đường mổ: bấm Vẽ trước.": "No path yet: press Draw first.",
+    "Đường mổ {length} mm, ống Ø {diameter} mm.": "Path {length} mm, corridor Ø {diameter} mm.",
+    "{name}: chạm ống, sâu {depth} mm": "{name}: touches the corridor, {depth} mm deep",
+    "{name}: cách ống {gap} mm, sâu {depth} mm": "{name}: {gap} mm from the corridor, {depth} mm deep",
+    "{name}: cách ống {gap} mm": "{name}: {gap} mm from the corridor",
+    "Chưa có mạch máu, não thất hay bó sợi để đo.": "No vessels, ventricles or tracts to measure against.",
+    "Đỏ: chạm ống. Vàng: cách ống ≤ {near} mm.": "Red: touches the corridor. Yellow: within {near} mm of it.",
     "Bút gọt": "Carving pen",
     "Hoàn tác": "Undo",
     "Xoá gọt": "Clear cuts",
@@ -392,6 +408,8 @@ EN = {
     "Ảnh 3D": "3D picture",
     "Bó sợi gần u nhất": "Tracts nearest the tumor",
     ", dựng từ chất trắng": ", built from the white matter",
+    # The same piece once ", ".join split it off a cortex source (MRHead sample, 2026-12-25).
+    "dựng từ chất trắng": "built from the white matter",
     "T1 trong mặt nạ não HD-BET": "T1 inside the HD-BET brain mask",
     "T1 quanh vỏ não của script 00": "T1 around the script 00 cortex",
     # 3D Station messages
@@ -451,6 +469,7 @@ EN = {
     # HCP842 tract names (script 01)
     "Bó vỏ-tủy trái (Vận động)": "Left corticospinal tract (motor)",
     "Bó vỏ-tủy phải (Vận động)": "Right corticospinal tract (motor)",
+    "Bó vỏ-tủy trái (Đối chứng)": "Left corticospinal tract (control)",
     "Bó vỏ-tủy phải (Đối chứng)": "Right corticospinal tract (control)",
     "Bó cung trái (Ngôn ngữ dorsal)": "Left arcuate fasciculus (dorsal language)",
     "Bó cung phải (Ngôn ngữ dorsal)": "Right arcuate fasciculus (dorsal language)",

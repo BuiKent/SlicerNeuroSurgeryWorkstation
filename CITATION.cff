@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software in research or teaching, please cite it as below."
+title: "3D Slicer Brain Tumor Surgery Workstation"
+abstract: >-
+  A bilingual (English / Vietnamese) neurosurgical planning workstation built on 3D Slicer:
+  a 9-step brain tumor workflow (sequence roles, registration, AI tumor segmentation,
+  RANO-style measurement, vessels, DTI tracts, surgical plan), a dedicated 3D surgical viewer
+  with layer-by-layer carving, operating positions, custom surgical corridors with clearance
+  to vessels and tracts, and turntable picture and video export. Research and education use only.
+type: software
+authors:
+  - family-names: "Bui"
+    given-names: "Son Van"
+    affiliation: "Department of Neurosurgery and Spine Surgery, Hanoi Medical University Hospital, Hanoi, Vietnam"
+    email: "superkent.bui@gmail.com"
+repository-code: "https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation"
+license: MIT
+keywords:
+  - 3D Slicer
+  - neurosurgery
+  - brain tumor
+  - surgical planning
+  - tractography
+  - DTI
+  - SEEG
+  - medical imaging

@@ -2,10 +2,28 @@
 
 [English](README.md) | **Tiếng Việt**
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![3D Slicer 5.x](https://img.shields.io/badge/3D%20Slicer-5.x-blue.svg)](https://download.slicer.org)
+[![Ngôn ngữ: VI | EN](https://img.shields.io/badge/UI-Ti%E1%BA%BFng%20Vi%E1%BB%87t%20%7C%20English-orange.svg)](#đổi-ngôn-ngữ-giao-diện-việt--anh)
+
 Bộ công cụ song ngữ (Việt / Anh) xây dựng trên **3D Slicer** (đã kiểm thử trên 3D Slicer 5.12.4) cho quy trình lập kế hoạch phẫu thuật u não: tách u bằng AI cục bộ, đo thể tích và đường kính kiểu RANO, dựng mạch máu/vỏ não/xương sọ, dựng bó sợi chất trắng DTI (UKF 2-Tensor + HCP842), mô phỏng mở sọ & điện cực SEEG, cắt gọt giải phẫu 3D theo từng lớp và xuất ảnh/video xoay 360°.
 
 > **Lưu ý về phạm vi sử dụng**
 > Phần mềm phục vụ nghiên cứu, đào tạo và trực quan hóa phẫu thuật thần kinh. Đây không phải thiết bị y tế được chứng nhận lâm sàng (FDA/CE) và không thay thế quyết định chuyên môn của bác sĩ. Mọi phân đoạn AI, phép đo và khoảng cách bó sợi phải được kiểm tra lại trên từng lát cắt trước khi tham khảo.
+
+## Hình minh họa
+
+Dựng từ bộ dữ liệu mẫu công khai `MRHead` của Slicer; không có dữ liệu người bệnh.
+
+| Não thật (vỏ não dựng từ chất trắng) | Tư thế mổ trên bàn mổ |
+|:---:|:---:|
+| <img src="assets/screenshots/real_brain.png" alt="Bề mặt vỏ não 3D dựng từ MRI T1" width="420" /> | <img src="assets/screenshots/operating_table.png" alt="Mô hình người bệnh nằm ngửa trên bàn mổ có khung kẹp đầu" width="420" /> |
+
+<img src="assets/screenshots/panel_en.png" alt="Bảng Trạm 3D ở chế độ tiếng Anh" width="250" align="right" />
+
+Bảng Trạm 3D (bên phải, đang để tiếng Anh; bấm `VI` để về tiếng Việt): dựng từng phần, chế độ xem nhanh, ảnh và video xoay 360°, và mục **Mổ 3D** với mở lớp, bút gọt, tư thế mổ, hành lang mổ tùy chỉnh kèm danh sách khoảng hở.
+
+<br clear="right" />
 
 ---
 
@@ -36,6 +54,7 @@ Chạy dưới dạng menu nổi thu gọn (`340 px`, phím `N` ẩn/hiện) ho�
   - 4 lớp cắt được (`Da đầu`, `Xương sọ`, `Vỏ não`, `Chất trắng`), thanh `Mở lớp` 0 → 4 và `Bút gọt` (`3 / 5 / 8 / 12 mm`) bằng chuột trái có hoàn tác/xóa gọt.
   - Định vị tư thế mổ (`Nằm ngửa`, `Nằm sấp`, `Nằm nghiêng trái/phải`, `Ngồi`, xoay/cúi/nghiêng và `Nâng bàn` 0–30°), 8 mẫu `Đường mổ` kinh điển (Pterional phải/trái, Supraorbital, Liên bán cầu/Cạnh xoang, Park-bench sau xoang sigma phải/trái, Concorde sấp, Hố sau ngồi) và nút 1 bấm **`Gợi ý tư thế`**: xoay trục từ u ra da về gần thẳng đứng trong giới hạn an toàn cột sống cổ. Hợp với u vòm sọ; đường trán-thái dương (pterional) hay liên bán cầu cho bán cầu rủ theo trọng lực vẫn phải chỉnh tay.
   - Hệ bàn mổ hoàn chỉnh (`Bàn mổ`, `Toàn thân`): thân người phủ khăn mổ, cổ nối uốn động khớp màu da đầu, kẹp sọ Mayfield 3 đinh (1 đinh đơn + 2 đinh rocker xoay), mặt bàn nghiêng quanh trục nâng trong khi chân đế và sàn phòng mổ luôn nằm phẳng.
+  - **Hành lang mổ tùy chỉnh** (`Hành lang`: `Vẽ`, `Ø 5 / 10 / 15 / 20 mm`, `Nhìn dọc`, `Xoá`): đặt điểm vào và điểm đích bằng công cụ markups của Slicer trên khung 3D hay trên bất kỳ lát cắt nào, kéo một trong hai điểm thì bảng tính lại khoảng hở từ ống hành lang tới động mạch, tĩnh mạch, não thất và từng bó sợi DTI (gần nhất lên trước, kèm độ sâu tính từ điểm vào). Đỏ là cấu trúc lấn vào ống, vàng là cách ống trong vòng 3 mm; đây là khoảng cách hình học trên bề mặt đã phân đoạn, không phải mức an toàn. Cửa sổ mở lớp đi theo đường vừa vẽ, nút `Nhìn dọc` nhìn thẳng xuống đường mổ.
 
 ---
 
@@ -124,18 +143,34 @@ Kiểm thử tích hợp mô-đun trong 3D Slicer chạy ẩn (`TramUNaoTest`):
 
 ---
 
+## Góp ý, báo lỗi và bảo mật dữ liệu
+
+- Báo lỗi, đề xuất tính năng: [GitHub Issues](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/issues). Ghi kèm phiên bản Slicer, hệ điều hành và nội dung cửa sổ Python.
+- **Không đính kèm dữ liệu người bệnh** (DICOM, ảnh chụp có tên hay khuôn mặt, ảnh dựng 3D đầu của người bệnh thật). Hãy tái hiện lỗi trên dữ liệu mẫu công khai của Slicer (mô-đun `Sample Data`, ví dụ `MRBrainTumor1`).
+- Hoan nghênh pull request; chạy bộ kiểm thử ở trên trước khi gửi.
+
+---
+
+## Trích dẫn
+
+Nếu dùng bộ công cụ trong nghiên cứu hay giảng dạy, xin trích dẫn theo [CITATION.cff](CITATION.cff) (GitHub hiện nút **Cite this repository** ở cột bên phải).
+
+---
+
 ## Ủng hộ dự án
 
 Nếu bộ công cụ này hữu ích cho công việc nghiên cứu hoặc đào tạo phẫu thuật thần kinh, bạn có thể ủng hộ phát triển dự án qua:
 
-- **PayPal**: [drson.hmu@gmail.com](https://www.paypal.com/donate/?business=drson.hmu%40gmail.com&no_recurring=0&currency_code=USD)
-- **Chuyển khoản ngân hàng (VietQR — Vietcombank)**: quét bằng ứng dụng ngân hàng bất kỳ
-
-<img src="assets/donate/vietqr.png" alt="Mã VietQR ủng hộ dự án" width="240" />
+| PayPal | Chuyển khoản ngân hàng (VietQR, Vietcombank) |
+|:---:|:---:|
+| <img src="assets/donate/paypal.png" alt="Mã QR ủng hộ qua PayPal" width="200" /> | <img src="assets/donate/vietqr.png" alt="Mã VietQR ủng hộ dự án" width="200" /> |
+| [Ủng hộ qua PayPal](https://www.paypal.com/donate/?business=drson.hmu%40gmail.com&no_recurring=0&currency_code=USD) (drson.hmu@gmail.com) | Quét bằng ứng dụng ngân hàng bất kỳ |
 
 ---
 
-## Tác giả & Giấy phép
+## Tác giả, liên hệ và giấy phép
 
-Phát triển bởi **ThS.BSNT. Bùi Văn Sơn** (Bệnh viện Đại học Y Hà Nội).
-Phát hành theo giấy phép **MIT** — xem [LICENSE](LICENSE) và [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Phát triển bởi **ThS.BSNT. Bùi Văn Sơn**, Khoa Ngoại Thần kinh và Cột sống, Bệnh viện Đại học Y Hà Nội.
+
+- Liên hệ: **superkent.bui@gmail.com**
+- Phát hành theo giấy phép **MIT**: xem [LICENSE](LICENSE) và [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

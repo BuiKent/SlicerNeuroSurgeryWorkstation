@@ -177,6 +177,36 @@ class DynamicDataPreservationTests(unittest.TestCase):
         self.assertEqual(ui_text.tr("Chạy", "en", context="play"), "Play")
         self.assertEqual(ui_text.tr("Chạy", "vi", context="play"), "Chạy")
 
+    def test_cortex_source_built_from_white_matter_is_english(self):
+        # Seen on the MRHead sample (2026-12-25): the source is two pieces joined by a comma,
+        # and the second piece came out in Vietnamese.
+        for source in ("T1 quanh vỏ não của script 00", "T1 trong mặt nạ não HD-BET"):
+            shown = ui_text.tr_fmt("Vỏ não dựng từ {source}.", source=ui_text.T(source + ", dựng từ chất trắng"),
+                                   lang="en")
+            self.assertFalse(ui_text.has_vietnamese(shown), shown)
+            self.assertTrue(shown.endswith(", built from the white matter."), shown)
+
+    def test_all_hcp842_tracts_both_sides_translate_to_english(self):
+        labels = [
+            "Bó vỏ-tủy trái (Vận động)", "Bó vỏ-tủy phải (Vận động)",
+            "Bó vỏ-tủy trái (Đối chứng)", "Bó vỏ-tủy phải (Đối chứng)",
+            "Bó cung trái (Ngôn ngữ dorsal)", "Bó cung phải (Ngôn ngữ dorsal)",
+            "Bó dọc trên trái", "Bó dọc trên phải",
+            "Bó trán-chẩm dưới trái (Ngôn ngữ)", "Bó trán-chẩm dưới phải (Ngôn ngữ)",
+            "Bó dọc dưới trái", "Bó dọc dưới phải",
+            "Tia thị trái (Thị giác)", "Tia thị phải (Thị giác)",
+            "Bó dọc giữa trái", "Bó dọc giữa phải",
+            "Bó chẩm dọc trái", "Bó chẩm dọc phải",
+            "Bó móc trái", "Bó móc phải",
+            "Bó đai trái (Cingulum)", "Bó đai phải (Cingulum)",
+            "Thể chai (Liên bán cầu)",
+            "Động mạch (TOF-MRA)", "Tĩnh mạch / Mạch ngấm (T1+C)",
+            "Mạch máu nội sọ", "Hệ thống não thất",
+        ]
+        for lbl in labels:
+            en = ui_text.tr(lbl, "en")
+            self.assertFalse(ui_text.has_vietnamese(en), f"Untranslated tract/structure: {lbl!r} -> {en!r}")
+
     def test_composed_surgical_and_ai_messages(self):
         self.assertEqual(
             ui_text.tr("Nằm ngửa · nâng bàn 15° · xoay trái 30° · cúi 10°", "en"),

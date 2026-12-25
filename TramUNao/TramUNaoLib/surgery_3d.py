@@ -1317,3 +1317,118 @@ def overview_camera(position, points_head, view_angle_deg=30.0, aspect=1.55,
     dist = float(max(req_v, req_h, 400.0) * margin)
     pos = focal + dist * view_h
     return pos, focal, up_h
+
+
+# ---------------------------------------------------------------------------- custom path
+# A surgical path the surgeon draws: entry on the scalp, target in the lesion, and a
+# straight working corridor of a chosen diameter between them. For each structure the panel
+# reports its clearance: distance to the path axis minus the corridor radius. "Inside"
+# (clearance <= 0) and "near" (within NEAR_MM) are geometric facts on the segmented surfaces
+# and fibres, not a safety grading; NEAR_MM is a display band, shown in the panel text.
+
+CORRIDOR_SIZES_MM = (5, 10, 15, 20)  # corridor diameters offered in the panel
+DEFAULT_CORRIDOR_MM = 10
+NEAR_MM = 3.0
+PATH_RGB = {"inside": (0.93, 0.22, 0.20), "near": (0.98, 0.72, 0.18), "clear": (0.30, 0.82, 0.48)}
+
+
+def segment_distance(points, entry, target):
+    """Distance (mm) of each point to the segment entry-target, and its depth from the entry.
+
+    Points beyond either end are measured to that end, so a vessel just under the target
+    counts at the target's depth.
+    """
+    pts = np.asarray(points, dtype=float).reshape(-1, 3)
+    e = np.asarray(entry, dtype=float)
+    axis = np.asarray(target, dtype=float) - e
+    length = float(np.linalg.norm(axis))
+    if length < 1e-6:
+        raise ValueError("Điểm vào trùng điểm đích.")
+    unit = axis / length
+    depth = np.clip((pts - e) @ unit, 0.0, length)
+    closest = e[None, :] + depth[:, None] * unit[None, :]
+    return np.linalg.norm(pts - closest, axis=1), depth
+
+
+def corridor_clearance(entry, target, diameter_mm, structures, near_mm=NEAR_MM):
+    """Clearance of every structure from the corridor, closest first.
+
+    structures: {name: Nx3 points (surface vertices or fibre points)}; empty ones are left out.
+    Each row: name, clearance_mm (negative: reaches into the corridor), depth_mm (along the
+    path from the entry, where it comes closest), status ("inside" / "near" / "clear"), point.
+    """
+    radius = float(diameter_mm) / 2.0
+    rows = []
+    for name, points in structures.items():
+        if points is None:
+            continue
+        pts = np.asarray(points, dtype=float).reshape(-1, 3)
+        if not len(pts):
+            continue
+        dist, depth = segment_distance(pts, entry, target)
+        i = int(np.argmin(dist))
+        clearance = float(dist[i]) - radius
+        status = "inside" if clearance <= 0.0 else ("near" if clearance <= near_mm else "clear")
+        rows.append({"name": name, "clearance_mm": round(clearance, 1), "depth_mm": round(float(depth[i]), 1),
+                     "status": status, "point": pts[i].copy()})
+    rows.sort(key=lambda row: row["clearance_mm"])
+    return rows
+
+
+def path_status(rows):
+    """The worst status of the rows ("clear" when there is nothing to report)."""
+    for status in ("inside", "near"):
+        if any(row["status"] == status for row in rows):
+            return status
+    return "clear"
+
+
+def path_length_mm(entry, target):
+    return float(np.linalg.norm(np.asarray(target, dtype=float) - np.asarray(entry, dtype=float)))
+
+
+def corridor_polydata(entry, target, diameter_mm, sides=32):
+    """A capped tube of the corridor's diameter from entry to target."""
+    if path_length_mm(entry, target) < 1e-6:
+        raise ValueError("Điểm vào trùng điểm đích.")
+    line = vtk.vtkLineSource()
+    line.SetPoint1(*[float(v) for v in entry])
+    line.SetPoint2(*[float(v) for v in target])
+    tube = vtk.vtkTubeFilter()
+    tube.SetInputConnection(line.GetOutputPort())
+    tube.SetRadius(float(diameter_mm) / 2.0)
+    tube.SetNumberOfSides(int(sides))
+    tube.CappingOn()
+    tube.Update()
+    out = vtk.vtkPolyData()
+    out.DeepCopy(tube.GetOutput())
+    return out
+
+
+def corridor_actor(entry, target, diameter_mm, status="clear", opacity=0.35):
+    """The corridor drawn in the 3D view, coloured by path_status; not pickable (pen, markups)."""
+    mapper = vtk.vtkPolyDataMapper()
+    mapper.SetInputData(corridor_polydata(entry, target, diameter_mm))
+    actor = vtk.vtkActor()
+    actor.SetMapper(mapper)
+    prop = actor.GetProperty()
+    prop.SetColor(*PATH_RGB.get(status, PATH_RGB["clear"]))
+    prop.SetOpacity(float(opacity))
+    prop.SetSpecular(0.2)
+    actor.PickableOff()
+    return actor
+
+
+def path_view_camera(entry, target, back_mm=180.0):
+    """Camera looking down the path from outside the entry: (position, focal point, view up)."""
+    e = np.asarray(entry, dtype=float)
+    t = np.asarray(target, dtype=float)
+    out = e - t
+    length = float(np.linalg.norm(out))
+    if length < 1e-6:
+        raise ValueError("Điểm vào trùng điểm đích.")
+    out /= length
+    up = np.array([0.0, 0.0, 1.0]) if abs(out[2]) < 0.9 else np.array([0.0, 1.0, 0.0])
+    up = up - (up @ out) * out
+    up /= np.linalg.norm(up)
+    return e + out * float(back_mm), t, up

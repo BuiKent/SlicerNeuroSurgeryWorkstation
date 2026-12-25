@@ -2,10 +2,29 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![3D Slicer 5.x](https://img.shields.io/badge/3D%20Slicer-5.x-blue.svg)](https://download.slicer.org)
+[![Languages: EN | VI](https://img.shields.io/badge/UI-English%20%7C%20Ti%E1%BA%BFng%20Vi%E1%BB%87t-orange.svg)](#language-switching-english--vietnamese)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#installation)
+
 A bilingual (English / Vietnamese) neurosurgical planning workstation built on **3D Slicer** (tested on 3D Slicer 5.12.4). It pairs a 9-step floating workflow module (**Brain Tumor Station** / `TramUNao`) with a minimal dark-background 3D surgical viewer (`Neuro3DFloatingPanel`) for brain tumors, vessels, white-matter tracts, craniotomy windows, SEEG trajectories, layer-by-layer 3D carving, and turntable media export.
 
 > **Research & Educational Use Notice**
 > This software is provided for research, surgical education, and visualization. It is not a certified medical device (not FDA-cleared or CE-marked) and must not be used as the sole basis for clinical diagnosis or treatment decisions. All automated segmentations, measurements, and tract distances require slice-by-slice verification by a qualified clinician.
+
+## Screenshots
+
+Rendered from Slicer's public sample data set `MRHead`; no patient data is shown.
+
+| Real brain (cortex grown from the white matter) | Operating position on the OR table |
+|:---:|:---:|
+| <img src="assets/screenshots/real_brain.png" alt="3D cortex surface rebuilt from a T1 MRI" width="420" /> | <img src="assets/screenshots/operating_table.png" alt="Patient model in the supine position on an operating table with a head clamp" width="420" /> |
+
+<img src="assets/screenshots/panel_en.png" alt="The 3D Station panel in English" width="250" align="right" />
+
+The 3D Station panel (right) in English: build by part, quick views, pictures and 360° video, and the **3D surgery** section with layer opening, carving pen, operating positions and the custom corridor with its clearance list.
+
+<br clear="right" />
 
 ---
 
@@ -36,6 +55,7 @@ Available as a collapsible floating menu (`340 px`, toggle with `N`) or a standa
   - Four carvable layers (Scalp, Skull, Cortex, White matter), step-wise layer opening slider (0 to 4), and left-mouse carving pen (`3 / 5 / 8 / 12 mm`) with undo/clear.
   - Neurosurgical positioning (`Supine`, `Prone`, `Left/Right lateral`, `Sitting` with turn/flex/tilt angles and `0–30°` head-of-bed elevation), 8 classic approach presets (Right/Left Pterional, Supraorbital, Interhemispheric/Parasagittal, Right/Left Retrosigmoid Park-bench, Midline Suboccipital Prone, Posterior Fossa Sitting), and a one-click **`Suggest pose`** starting point (turns the tumor-to-skin axis towards vertical within safe neck limits; suits convexity tumors, while pterional or gravity-assisted interhemispheric positioning still needs manual adjustment).
   - Full operating-room stage (`OR table`, `Full body`): draped torso and limbs, flexible skin-matched neck, 3-pin Mayfield skull clamp (single torque pin + dual-pin swivel rocker), tilting tabletop on a level hydraulic pedestal, and OR floor platform.
+  - **Custom surgical corridor** (`Corridor`: `Draw`, `Ø 5 / 10 / 15 / 20 mm`, `Path view`, `Clear`): place the entry and target with Slicer's markups in the 3D view or on any slice, drag either point, and the panel recomputes the clearance from the corridor to arteries, veins, ventricles and every DTI bundle (closest first, with the depth along the path). Red means the structure reaches into the corridor, yellow means within 3 mm; these are geometric distances on the segmented surfaces, not a safety grade. The stepped layer opening follows the drawn path, and `Path view` looks straight down it.
 
 ---
 
@@ -153,7 +173,9 @@ Headless Slicer module self-test (`TramUNaoTest`, drives real buttons on synthet
 ├── cai_extension.bat               # Windows extension installer (core / --full)
 ├── cai_tieng_viet.bat              # Optional Windows Vietnamese UI installer for Slicer core
 ├── install_workstation.sh          # macOS / Linux startup installer
-├── assets/donate/vietqr.png        # Optional VietQR support image
+├── assets/donate/                  # PayPal and VietQR support QR codes
+├── assets/screenshots/             # Public sample (MRHead) documentation screenshots
+├── CITATION.cff                    # Citation metadata
 ├── viet_hoa/                       # Vietnamese translation toolkit for 3D Slicer core UI
 ├── tests/                          # Unit tests
 ├── QUY_TAC_VA_CAI_DAT.md           # Technical notes & Slicer engineering conventions (Vietnamese)
@@ -163,18 +185,34 @@ Headless Slicer module self-test (`TramUNaoTest`, drives real buttons on synthet
 
 ---
 
+## Contributing, Bugs and Privacy
+
+- Bug reports and feature requests: [GitHub Issues](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/issues). Please include your Slicer version, operating system and the Python console output.
+- **Never attach patient data** (DICOM, screenshots with names or faces, 3D head reconstructions of real patients) to an issue. Reproduce the problem on Slicer's public sample data (`Sample Data` module, e.g. `MRBrainTumor1`) instead.
+- Pull requests are welcome; run the tests above before opening one.
+
+---
+
+## Citation
+
+If you use this workstation in research or teaching, please cite it with the metadata in [CITATION.cff](CITATION.cff) (GitHub shows a **Cite this repository** button on the right).
+
+---
+
 ## Support the Project
 
 If this workstation helps your research or neurosurgical training, you can support ongoing development:
 
-- **PayPal**: [drson.hmu@gmail.com](https://www.paypal.com/donate/?business=drson.hmu%40gmail.com&no_recurring=0&currency_code=USD)
-- **Vietnam Bank Transfer (VietQR — Vietcombank)**: scan with any Vietnamese banking app
-
-<img src="assets/donate/vietqr.png" alt="VietQR Bank Transfer" width="240" />
+| PayPal | Vietnam bank transfer (VietQR, Vietcombank) |
+|:---:|:---:|
+| <img src="assets/donate/paypal.png" alt="PayPal donation QR code" width="200" /> | <img src="assets/donate/vietqr.png" alt="VietQR bank transfer QR code" width="200" /> |
+| [Donate with PayPal](https://www.paypal.com/donate/?business=drson.hmu%40gmail.com&no_recurring=0&currency_code=USD) (drson.hmu@gmail.com) | Scan with any Vietnamese banking app |
 
 ---
 
-## Author & License
+## Author, Contact and License
 
-Created by **Son Van Bui, MD, MSc** (Department of Neurosurgery, Hanoi Medical University Hospital).
-Licensed under the **MIT License** — see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Created by **Son Van Bui, MD, MSc** (Department of Neurosurgery and Spine Surgery, Hanoi Medical University Hospital, Vietnam).
+
+- Contact: **superkent.bui@gmail.com**
+- Licensed under the **MIT License**: see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

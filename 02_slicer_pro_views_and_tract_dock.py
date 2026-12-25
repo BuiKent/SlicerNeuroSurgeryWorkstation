@@ -1398,6 +1398,22 @@ def build_views_and_dock():
         ijk1 = np.column_stack([is_, js, ks, np.ones(len(ks))])
         return (ijk1 @ mat.T)[:, :3]
 
+    def _fiber_world_polydata(fb):
+        """Fiber bundle polydata in world (RAS) coordinates, applying any parent transform."""
+        poly = fb.GetPolyData() if fb is not None else None
+        if poly is None or poly.GetNumberOfPoints() == 0:
+            return None
+        tnode = fb.GetParentTransformNode()
+        if tnode is not None:
+            to_world = vtk.vtkGeneralTransform()
+            tnode.GetTransformToWorld(to_world)
+            tf = vtk.vtkTransformPolyDataFilter()
+            tf.SetTransform(to_world)
+            tf.SetInputData(poly)
+            tf.Update()
+            poly = tf.GetOutput()
+        return poly
+
     def bundle_caption_lines():
         """Bundles nearest the tumour, measured now on the scene shown (never the report on disk)."""
         if scene_media is None or not bundle_nodes:
@@ -1407,18 +1423,9 @@ def build_views_and_dock():
             return []
         points = {}
         for bid, fb in bundle_nodes.items():
-            poly = fb.GetPolyData()
-            if poly is None or poly.GetNumberOfPoints() == 0:
+            poly = _fiber_world_polydata(fb)
+            if poly is None:
                 continue
-            tnode = fb.GetParentTransformNode()
-            if tnode is not None:
-                to_world = vtk.vtkGeneralTransform()
-                tnode.GetTransformToWorld(to_world)
-                tf = vtk.vtkTransformPolyDataFilter()
-                tf.SetTransform(to_world)
-                tf.SetInputData(poly)
-                tf.Update()
-                poly = tf.GetOutput()
             points[bid] = vtk_to_numpy(poly.GetPoints().GetData())
         return scene_media.bundle_distance_lines(scene_media.fibre_tumour_distances(points, tumour))
 
@@ -1649,6 +1656,14 @@ def build_views_and_dock():
         polys["white"] = look_state.get("white_poly")
         return {k: p for k, p in polys.items() if p is not None and p.GetNumberOfPoints() > 0}
 
+    def _default_surgical_axis(cut):
+        """Fallback (entry, target) when no custom path is drawn."""
+        if traj_line_nodes:
+            return np.asarray(e0, dtype=float), np.asarray(t0_pt, dtype=float)
+        target = np.array([cx, cy, cz], dtype=float)
+        entry = surgery.nearest_entry(cut.ordered()[0].points, target)
+        return entry, target
+
     def ensure_surgical_cut():
         """The layer stack of this case, built on first use. Returns (cut or None, message)."""
         if surg_state["cut"] is not None:
@@ -1662,12 +1677,8 @@ def build_views_and_dock():
         for key in surgery.LAYER_ORDER:
             if key in polys:
                 cut.add_layer(surgery.CutLayer(key, polys[key]))
-        target = np.array([cx, cy, cz], dtype=float)
-        if traj_line_nodes:
-            entry = np.asarray(e0, dtype=float)  # the planned trajectory's entry point
-            target = np.asarray(t0_pt, dtype=float)
-        else:
-            entry = surgery.nearest_entry(cut.ordered()[0].points, target)
+        drawn = custom_path_points()
+        entry, target = drawn if drawn is not None else _default_surgical_axis(cut)
         cut.set_opening(0, entry, target)
         surg_state["cut"] = cut
         surg_state["picker"] = surgery.make_picker(cut.actors())
@@ -1758,6 +1769,142 @@ def build_views_and_dock():
                 v.forceRender()
 
         qt.QTimer.singleShot(0, run)
+
+    # --- custom surgical path: a markups line the surgeon places and drags (entry, target)
+    CUSTOM_PATH_NAME = "Đường mổ tùy chỉnh"
+    PATH_EVENTS = ("PointAddedEvent", "PointModifiedEvent", "PointPositionDefinedEvent",
+                   "PointRemovedEvent", "PointEndInteractionEvent")
+    path_state = {
+        "node": None, "tags": [], "actor": None, "rows": [], "length": 0.0, "structures": None,
+        "pending": False, "diameter": float(surgery.DEFAULT_CORRIDOR_MM) if surgery is not None else 10.0,
+        "view": False, "hidden_for_look": False, "on_change": None,
+    }
+    tract_labels = {rec["id"]: rec.get("label_vi") or rec["id"]
+                    for rec in ((tract_report or {}).get("bundles") or []) if rec.get("id")}
+
+    def _observe_path_node(node):
+        old = path_state["node"]
+        if old is not None:
+            for tag in path_state["tags"]:
+                old.RemoveObserver(tag)
+        path_state["tags"] = []
+        path_state["node"] = node
+        if node is not None:
+            for event in PATH_EVENTS:
+                path_state["tags"].append(
+                    node.AddObserver(getattr(slicer.vtkMRMLMarkupsNode, event),
+                                     lambda *_a: refresh_custom_path_later()))
+
+    def custom_path_node(create=False):
+        """The scene's custom path line (made on request), observed while this panel lives."""
+        node = path_state["node"]
+        if node is not None and slicer.mrmlScene.IsNodePresent(node):
+            return node
+        node = _find_node_exact(CUSTOM_PATH_NAME, "vtkMRMLMarkupsLineNode")
+        if node is None and create:
+            node = slicer.mrmlScene.AddNewNodeByClass("vtkMRMLMarkupsLineNode", CUSTOM_PATH_NAME)
+            node.CreateDefaultDisplayNodes()
+            disp = node.GetDisplayNode()
+            if disp is not None:
+                disp.SetSelectedColor(0.98, 0.72, 0.18)
+                disp.SetColor(0.98, 0.72, 0.18)
+                # The markups label font has no Vietnamese letters ("Đng m tùy chnh"); the
+                # panel shows the length instead.
+                disp.SetPropertiesLabelVisibility(False)
+        _observe_path_node(node)
+        return node
+
+    def custom_path_points():
+        """(entry, target) of the custom path, or None until both points are placed.
+
+        The point farther from the tumour centre is the entry, whichever was clicked first.
+        """
+        node = custom_path_node()
+        if node is None or node.GetNumberOfDefinedControlPoints() < 2:
+            return None
+        p0, p1 = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+        node.GetNthControlPointPositionWorld(0, p0)
+        node.GetNthControlPointPositionWorld(1, p1)
+        p0, p1 = np.array(p0, dtype=float), np.array(p1, dtype=float)
+        if float(np.linalg.norm(p1 - p0)) < 1.0:
+            return None
+        centre = np.array([cx, cy, cz], dtype=float)
+        if np.linalg.norm(p1 - centre) > np.linalg.norm(p0 - centre):
+            p0, p1 = p1, p0
+        return p0, p1
+
+    def _path_structures():
+        """Points of the structures the corridor is measured against, read once per panel."""
+        if path_state["structures"] is not None:
+            return path_state["structures"]
+        from vtk.util.numpy_support import vtk_to_numpy
+        found = {}
+        for sid in (sid_art, sid_vein, sid_vent):
+            poly = _segment_world_polydata(segNode1, sid)
+            if poly is not None:
+                found[seg1.GetSegment(sid).GetName()] = vtk_to_numpy(poly.GetPoints().GetData()).astype(float)
+        for bid, fb in bundle_nodes.items():
+            poly = _fiber_world_polydata(fb)
+            if poly is not None:
+                found[tract_labels.get(bid, bid)] = vtk_to_numpy(poly.GetPoints().GetData()).astype(float)
+        path_state["structures"] = found
+        return found
+
+    def refresh_custom_path():
+        """Corridor, clearances and the opening window after the path changed."""
+        path_state["pending"] = False
+        v, ren = _get_3d_view_and_renderer()
+        if path_state["actor"] is not None and ren is not None:
+            ren.RemoveActor(path_state["actor"])
+        path_state["actor"] = None
+        points = custom_path_points() if surgery is not None else None
+        if points is None:
+            path_state["rows"], path_state["length"] = [], 0.0
+            cut = surg_state["cut"]
+            if cut is not None and cut.ordered():
+                cut.set_opening(cut.open_level, *_default_surgical_axis(cut))
+                refresh_cut_later()
+        else:
+            entry, target = points
+            rows = surgery.corridor_clearance(entry, target, path_state["diameter"], _path_structures())
+            path_state["rows"] = rows
+            path_state["length"] = surgery.path_length_mm(entry, target)
+            if ren is not None and not path_state["hidden_for_look"]:
+                path_state["actor"] = surgery.corridor_actor(
+                    entry, target, path_state["diameter"], surgery.path_status(rows))
+                ren.AddActor(path_state["actor"])
+            cut = surg_state["cut"]
+            if cut is not None:
+                # The stepped opening follows the drawn path from now on.
+                cut.set_opening(cut.open_level, entry, target)
+                refresh_cut_later()
+            if path_state["view"] and ren is not None:
+                pos, focal, up = surgery.path_view_camera(entry, target)
+                cam = ren.GetActiveCamera()
+                cam.SetPosition(*pos)
+                cam.SetFocalPoint(*focal)
+                cam.SetViewUp(*up)
+                ren.ResetCameraClippingRange()
+        if path_state["on_change"] is not None:
+            path_state["on_change"]()
+        if v is not None:
+            v.forceRender()
+
+    def refresh_custom_path_later():
+        """Coalesce the many events of one drag into one update."""
+        if path_state["pending"]:
+            return
+        path_state["pending"] = True
+        qt.QTimer.singleShot(60, refresh_custom_path)
+
+    def remove_custom_path_actor():
+        v, ren = _get_3d_view_and_renderer()
+        if path_state["actor"] is not None and ren is not None:
+            ren.RemoveActor(path_state["actor"])
+        path_state["actor"] = None
+        _observe_path_node(None)
+        if v is not None:
+            v.forceRender()
 
     def _pen_pick(interactor):
         """(RAS point, layer key) of the visible layer under the mouse, or (None, None)."""
@@ -2248,6 +2395,46 @@ def build_views_and_dock():
                 self.sl_bed, self.lbl_bed = _slider_row("Nâng bàn:", 0, 30, 0, self._on_pose_changed)
                 self._pose_labels()
 
+                # Custom path: entry and target placed with Slicer's markups, corridor clearances.
+                r_path = qt.QHBoxLayout()
+                r_path.setSpacing(4)
+                lbl_path_t = qt.QLabel("Hành lang:")
+                lbl_path_t.setFixedWidth(74)
+                r_path.addWidget(lbl_path_t)
+                self.btn_path_draw = qt.QPushButton("Vẽ")
+                self.btn_path_draw.setEnabled(surg_ok)
+                self.btn_path_draw.clicked.connect(self._on_path_draw)
+                r_path.addWidget(self.btn_path_draw)
+                self.cmb_corridor = qt.QComboBox()
+                corridor_sizes = surgery.CORRIDOR_SIZES_MM if surg_ok else (10,)
+                for mm in corridor_sizes:
+                    self.cmb_corridor.addItem(f"Ø {mm} mm")
+                if surg_ok:
+                    self.cmb_corridor.setCurrentIndex(corridor_sizes.index(surgery.DEFAULT_CORRIDOR_MM))
+                self.cmb_corridor.currentIndexChanged.connect(self._on_corridor_size)
+                r_path.addWidget(self.cmb_corridor)
+                self.btn_path_view = qt.QPushButton("Nhìn dọc")
+                self.btn_path_view.setCheckable(True)
+                self.btn_path_view.setEnabled(surg_ok)
+                self.btn_path_view.toggled.connect(self._on_path_view_toggled)
+                r_path.addWidget(self.btn_path_view)
+                self.btn_path_clear = qt.QPushButton("Xoá")
+                self.btn_path_clear.setEnabled(surg_ok)
+                self.btn_path_clear.clicked.connect(self._on_path_clear)
+                r_path.addWidget(self.btn_path_clear)
+                l_surg.addLayout(r_path)
+                self.lbl_path = qt.QLabel("")
+                self.lbl_path.setObjectName("MediaStatus")
+                self.lbl_path.setWordWrap(True)
+                self.lbl_path.setVisible(False)
+                if ui_text is not None:
+                    # Composed from rows on every change and on a language switch (_render_path).
+                    self.lbl_path.setProperty(ui_text.SKIP_PROPERTY, True)
+                l_surg.addWidget(self.lbl_path)
+                path_state["on_change"] = self._render_path
+                if surg_ok and custom_path_node() is not None:
+                    refresh_custom_path_later()  # a path saved with the scene shows again
+
                 self.lbl_surg = qt.QLabel("")
                 self.lbl_surg.setObjectName("MediaStatus")
                 self.lbl_surg.setWordWrap(True)
@@ -2657,6 +2844,7 @@ def build_views_and_dock():
                 """The 3D caption is drawn by VTK, not a widget: draw it again in the new language."""
                 if getattr(self, "_torn_down", False):
                     return
+                self._render_path()
                 set_caption(look_state.get("caption_lines") or [])
                 self._reposition_overlays(force=True)
 
@@ -2908,11 +3096,14 @@ def build_views_and_dock():
                         self._media_status("Vỏ não từ mặt nạ cũ. {note}", note=_t_val(look_state.get("cortex_message", "")))
                 else:
                     self._media_status("")  # the cortex note belongs to "Não thật" only
+                path_state["hidden_for_look"] = key in ("DauKinh", "NaoThat", "BoSoiU")
                 if look.get("surgery"):
                     if look_state.get("surgery_shown"):
                         self._sync_open_slider()
                         self._surg_status("Các lớp: {layers}.", layers=_t_val(look_state["surgery_message"]))
                         self._on_pose_changed()  # camera of the chosen operating position
+                        if custom_path_points() is not None:
+                            refresh_custom_path()
                         qt.QTimer.singleShot(40, lambda: self._scroll.ensureWidgetVisible(
                             self.lbl_surg if self.lbl_surg.isVisible() else self.sl_bed, 0, 12
                         ))
@@ -2922,6 +3113,17 @@ def build_views_and_dock():
                     self.btn_pen.blockSignals(True)
                     self.btn_pen.setChecked(False)  # the pen went with the layers
                     self.btn_pen.blockSignals(False)
+                    self._exit_path_view(restore_stage=False)
+                    if path_state["hidden_for_look"]:
+                        if path_state["actor"] is not None:
+                            v_p, ren_p = _get_3d_view_and_renderer()
+                            if ren_p is not None:
+                                ren_p.RemoveActor(path_state["actor"])
+                            path_state["actor"] = None
+                            if v_p is not None:
+                                v_p.forceRender()
+                    elif custom_path_points() is not None and path_state["actor"] is None:
+                        refresh_custom_path()
                     self._surg_status("")
 
             def select_color_mode(self, mode_key):
@@ -3578,6 +3780,117 @@ def build_views_and_dock():
 
                 qt.QTimer.singleShot(0, _after)
 
+            # -- custom path
+            def _exit_path_view(self, restore_stage=True):
+                was_view = bool(path_state["view"] or self.btn_path_view.isChecked())
+                path_state["view"] = False
+                if self.btn_path_view.isChecked():
+                    self.btn_path_view.blockSignals(True)
+                    self.btn_path_view.setChecked(False)
+                    self.btn_path_view.blockSignals(False)
+                if was_view and restore_stage and surg_state["shown"]:
+                    set_surgery_stage(self.btn_table.isChecked())
+                return was_view
+
+            def _on_path_draw(self):
+                """Two clicks with Slicer's markups: entry on the scalp, target in the tumour."""
+                if surgery is None:
+                    return
+                self.btn_pen.setChecked(False)  # the pen would swallow the clicks
+                node = custom_path_node(create=True)
+                node.RemoveAllControlPoints()
+                sel = slicer.app.applicationLogic().GetSelectionNode()
+                sel.SetReferenceActivePlaceNodeClassName("vtkMRMLMarkupsLineNode")
+                sel.SetActivePlaceNodeID(node.GetID())
+                inode = slicer.app.applicationLogic().GetInteractionNode()
+                inode.SetPlaceModePersistence(0)
+                inode.SetCurrentInteractionMode(inode.Place)
+                self._path_draw_hint = True
+                self._surg_status("Bấm điểm vào trên da đầu rồi điểm đích trong u, trên khung 3D hoặc lát cắt. "
+                                  "Kéo hai điểm để sửa đường.")
+
+            def _on_corridor_size(self, idx):
+                if surgery is None:
+                    return
+                sizes = surgery.CORRIDOR_SIZES_MM
+                path_state["diameter"] = float(sizes[max(0, min(len(sizes) - 1, int(idx)))])
+                refresh_custom_path()
+
+            def _on_path_view_toggled(self, on):
+                if on:
+                    if custom_path_points() is None:
+                        path_state["view"] = False
+                        self.btn_path_view.blockSignals(True)
+                        self.btn_path_view.setChecked(False)
+                        self.btn_path_view.blockSignals(False)
+                        self._surg_status("Chưa có đường mổ: bấm Vẽ trước.", error=True)
+                        return
+                    path_state["view"] = True
+                    # The head clamp stood between the camera and a lateral entry.
+                    set_surgery_stage(False)
+                    refresh_custom_path()
+                else:
+                    path_state["view"] = False
+                    set_surgery_stage(self.btn_table.isChecked())
+                    self._on_pose_changed()  # back to the operating-position camera
+
+            def _on_path_clear(self):
+                inode = slicer.app.applicationLogic().GetInteractionNode()
+                if inode is not None and inode.GetCurrentInteractionMode() == inode.Place:
+                    inode.SetCurrentInteractionMode(inode.ViewTransform)
+                if getattr(self, "_path_draw_hint", False):
+                    self._path_draw_hint = False
+                    self._surg_status("")
+                was_view = self._exit_path_view(restore_stage=True)
+                node = custom_path_node()
+                if node is not None:
+                    node.RemoveAllControlPoints()
+                refresh_custom_path()
+                if was_view and surg_state["shown"]:
+                    self._on_pose_changed()
+
+            def _render_path(self):
+                """The clearance lines under the path row (rebuilt on a language switch too)."""
+                if getattr(self, "_torn_down", False):
+                    return
+                length = path_state["length"]
+                if not length:
+                    self.lbl_path.setText("")
+                    self.lbl_path.setVisible(False)
+                    return
+                if getattr(self, "_path_draw_hint", False):
+                    self._path_draw_hint = False
+                    self._surg_status("")
+                rows = path_state["rows"]
+                lines = [_t_fmt("Đường mổ {length} mm, ống Ø {diameter} mm.",
+                                length=f"{length:.0f}", diameter=f"{path_state['diameter']:.0f}")]
+                for row in rows[:4]:
+                    name, gap, depth = _t_val(row["name"]), f"{row['clearance_mm']:.1f}", f"{row['depth_mm']:.0f}"
+                    if row["status"] == "inside":
+                        lines.append(_t_fmt("{name}: chạm ống, sâu {depth} mm", name=name, depth=depth))
+                    elif row["status"] == "near":
+                        lines.append(_t_fmt("{name}: cách ống {gap} mm, sâu {depth} mm", name=name, gap=gap, depth=depth))
+                    else:
+                        lines.append(_t_fmt("{name}: cách ống {gap} mm", name=name, gap=gap))
+                if not rows:
+                    lines.append(_t("Chưa có mạch máu, não thất hay bó sợi để đo."))
+                else:
+                    near = f"{surgery.NEAR_MM:.0f}" if surgery is not None else "3"
+                    lines.append(_t_fmt("Đỏ: chạm ống. Vàng: cách ống ≤ {near} mm.", near=near))
+                status = surgery.path_status(rows) if surgery is not None else "clear"
+                colour = {"inside": "#ff8a80", "near": "#f2c26b", "clear": "#7ee2a8"}[status]
+                self.lbl_path.setStyleSheet("QLabel { color: %s; }" % colour)
+                self.lbl_path.setText("\n".join(lines))
+                self.lbl_path.setVisible(True)
+
+                def _after():
+                    self._reposition_overlays(force=True)
+                    target_lbl = self.lbl_surg if self.lbl_surg.isVisible() else self.lbl_path
+                    if target_lbl.isVisible():
+                        self._scroll.ensureWidgetVisible(target_lbl, 0, 12)
+
+                qt.QTimer.singleShot(0, _after)
+
             def _enter_surgery(self):
                 """Switch to "Cảnh mổ" (building the layers the first time). True when they are shown."""
                 if self.current_preset != "MoLop" or not surg_state["shown"]:
@@ -3640,6 +3953,7 @@ def build_views_and_dock():
                 self._pose_labels()
                 if self._recording or surgery is None:
                     return
+                self._exit_path_view(restore_stage=True)
                 if not getattr(self, "_applying_approach", False) and self.cmb_approach.currentIndex != 0:
                     self.cmb_approach.blockSignals(True)
                     self.cmb_approach.setCurrentIndex(0)
@@ -3655,6 +3969,7 @@ def build_views_and_dock():
                     return
                 self._applying_approach = True
                 try:
+                    self._exit_path_view(restore_stage=True)
                     self._set_pose_controls(pos_key, turn_d, flex_d, tilt_d, bed_d)
                     apply_surgical_pose(*self._pose_args())
                     self._surgery_caption()
@@ -3677,6 +3992,7 @@ def build_views_and_dock():
                 self.cmb_approach.blockSignals(True)
                 self.cmb_approach.setCurrentIndex(0)
                 self.cmb_approach.blockSignals(False)
+                self._exit_path_view(restore_stage=True)
                 self._set_pose_controls(
                     rec["position"], rec["turn_deg"], rec["flex_deg"], rec["tilt_deg"], rec["bed_deg"]
                 )
@@ -3697,6 +4013,7 @@ def build_views_and_dock():
                         self.btn_table.blockSignals(False)
                         surg_state["stage_on"] = False
                         return
+                    self._exit_path_view(restore_stage=False)
                     set_surgery_stage(True)
                     apply_surgical_pose(*self._pose_args())
                 else:
@@ -3724,6 +4041,7 @@ def build_views_and_dock():
                         self.btn_table.setChecked(True)
                         self.btn_table.blockSignals(False)
                         set_surgery_stage(True)
+                    self._exit_path_view(restore_stage=True)
                 surg_state["full_body"] = bool(on)
                 apply_surgical_pose(*self._pose_args())
 
@@ -3848,6 +4166,8 @@ def build_views_and_dock():
                     set_glass_head(False)
                     set_real_cortex(False)
                     surg_state["on_change"] = None  # this panel's widgets are about to go
+                    path_state["on_change"] = None
+                    remove_custom_path_actor()  # the line node itself stays in the scene
                     set_surgery_layers(False)  # also takes the pen's mouse observers off
                     set_caption([])
                     _set_segment_overrides([])
