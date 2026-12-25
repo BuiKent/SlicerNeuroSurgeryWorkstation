@@ -2,6 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
+[![CI](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/actions/workflows/ci.yml/badge.svg)](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![3D Slicer 5.x](https://img.shields.io/badge/3D%20Slicer-5.x-blue.svg)](https://download.slicer.org)
 [![Ngôn ngữ: VI | EN](https://img.shields.io/badge/UI-Ti%E1%BA%BFng%20Vi%E1%BB%87t%20%7C%20English-orange.svg)](#đổi-ngôn-ngữ-giao-diện-việt--anh)
@@ -11,19 +12,21 @@ Bộ công cụ song ngữ (Việt / Anh) xây dựng trên **3D Slicer** (đã 
 > **Lưu ý về phạm vi sử dụng**
 > Phần mềm phục vụ nghiên cứu, đào tạo và trực quan hóa phẫu thuật thần kinh. Đây không phải thiết bị y tế được chứng nhận lâm sàng (FDA/CE) và không thay thế quyết định chuyên môn của bác sĩ. Mọi phân đoạn AI, phép đo và khoảng cách bó sợi phải được kiểm tra lại trên từng lát cắt trước khi tham khảo.
 
-## Hình minh họa
+## Minh họa trực quan
 
-Dựng từ bộ dữ liệu mẫu công khai `MRHead` của Slicer; không có dữ liệu người bệnh.
+Dựng từ bộ dữ liệu mẫu công khai `MRHead` của Slicer (gắn thêm khối đích và mạch máu mô phỏng để minh họa); không có dữ liệu người bệnh thật.
 
-| Não thật (vỏ não dựng từ chất trắng) | Tư thế mổ trên bàn mổ |
+<p align="center">
+  <img src="assets/screenshots/demo.gif" alt="Ảnh động minh họa: não thật, đầu kính, bàn mổ nâng 15 độ, mở 4 lớp giải phẫu và hành lang mổ tùy chỉnh" width="760" />
+</p>
+
+| Não thật (vỏ não dựng từ chất trắng) | Tư thế mổ (`nâng bàn 15°`, kẹp Mayfield 3 đinh) |
 |:---:|:---:|
-| <img src="assets/screenshots/real_brain.png" alt="Bề mặt vỏ não 3D dựng từ MRI T1" width="420" /> | <img src="assets/screenshots/operating_table.png" alt="Mô hình người bệnh nằm ngửa trên bàn mổ có khung kẹp đầu" width="420" /> |
+| <img src="assets/screenshots/real_brain.png" alt="Bề mặt vỏ não 3D dựng từ MRI T1" width="420" /> | <img src="assets/screenshots/operating_table.png" alt="Tư thế nằm ngửa trên bàn mổ nâng 15 độ, mở cửa sổ phẫu thuật và kẹp đầu Mayfield 3 đinh" width="420" /> |
 
-<img src="assets/screenshots/panel_en.png" alt="Bảng Trạm 3D ở chế độ tiếng Anh" width="250" align="right" />
-
-Bảng Trạm 3D (bên phải, đang để tiếng Anh; bấm `VI` để về tiếng Việt): dựng từng phần, chế độ xem nhanh, ảnh và video xoay 360°, và mục **Mổ 3D** với mở lớp, bút gọt, tư thế mổ, hành lang mổ tùy chỉnh kèm danh sách khoảng hở.
-
-<br clear="right" />
+| Mở bậc thang 4 lớp & hành lang mổ tùy chỉnh | Bảng Trạm 3D (chuyển nhanh Anh / Việt) |
+|:---:|:---:|
+| <img src="assets/screenshots/corridor.png" alt="Mở 4 lớp da đầu, xương sọ, vỏ não, chất trắng kèm ống hành lang mổ và khoảng hở mạch máu" width="460" /> | <img src="assets/screenshots/panel_en.png" alt="Bảng Trạm 3D ở chế độ tiếng Anh" width="245" /> |
 
 ---
 
@@ -147,7 +150,7 @@ Kiểm thử tích hợp mô-đun trong 3D Slicer chạy ẩn (`TramUNaoTest`):
 
 - Báo lỗi, đề xuất tính năng: [GitHub Issues](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/issues). Ghi kèm phiên bản Slicer, hệ điều hành và nội dung cửa sổ Python.
 - **Không đính kèm dữ liệu người bệnh** (DICOM, ảnh chụp có tên hay khuôn mặt, ảnh dựng 3D đầu của người bệnh thật). Hãy tái hiện lỗi trên dữ liệu mẫu công khai của Slicer (mô-đun `Sample Data`, ví dụ `MRBrainTumor1`).
-- Hoan nghênh pull request; chạy bộ kiểm thử ở trên trước khi gửi.
+- Hoan nghênh pull request; xem thêm [CONTRIBUTING.md](CONTRIBUTING.md) và [CHANGELOG.md](CHANGELOG.md), chạy bộ kiểm thử ở trên trước khi gửi.
 
 ---
 

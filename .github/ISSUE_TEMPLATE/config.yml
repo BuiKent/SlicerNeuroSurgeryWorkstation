@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 3D Slicer Community Forum
+    url: https://discourse.slicer.org/
+    about: General 3D Slicer questions and extension usage discussion

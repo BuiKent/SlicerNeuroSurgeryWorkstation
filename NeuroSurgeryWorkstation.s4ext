@@ -1,0 +1,39 @@
+# Template descriptor for submission to https://github.com/Slicer/ExtensionsIndex
+#
+# To submit: fork Slicer/ExtensionsIndex, copy this file as
+# NeuroSurgeryWorkstation.s4ext, replace `scmrevision` with the target commit SHA
+# (or release tag) and open a pull request.
+
+# This is source code manager (i.e. svn)
+scm git
+scmurl https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation.git
+scmrevision main
+
+# list dependencies
+# - These should be names of other modules that have .s4ext files
+# - The dependencies will be built first
+depends SlicerDMRI UKFTractography MONAIAuto3DSeg HDBrainExtraction SegmentEditorExtraEffects SurfaceWrapSolidify SlicerVMTK SlicerIGT MarkupsToModel ModelToModelDistance PyTorch
+
+# Inner build directory (default is ".")
+build_subdirectory .
+
+# homepage
+homepage https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation
+
+# Firstname1 Lastname1 ([SubOrg1, ]Org1), Firstname2 Lastname2 ([SubOrg2, ]Org2)
+contributors Son Van Bui (Hanoi Medical University Hospital)
+
+# Match category in the xml description of the module (where it shows up in Modules menu)
+category Neurosurgery
+
+# url to icon (png, size 128x128 pixels)
+iconurl https://raw.githubusercontent.com/BuiKent/Slicer-NeuroSurgery-Workstation/main/NeuroSurgeryWorkstation.png
+
+# Give people an idea what to expect from this code
+description Bilingual (EN/VI) brain tumor surgery planning workstation: 9-step workflow, AI tumor segmentation, RANO measurements, DTI tracts, 3D layer carving, operating positions, and custom surgical corridors. Research and education use only.
+
+# Space separated list of urls
+screenshoturls https://raw.githubusercontent.com/BuiKent/Slicer-NeuroSurgery-Workstation/main/assets/screenshots/real_brain.png https://raw.githubusercontent.com/BuiKent/Slicer-NeuroSurgery-Workstation/main/assets/screenshots/operating_table.png https://raw.githubusercontent.com/BuiKent/Slicer-NeuroSurgery-Workstation/main/assets/screenshots/corridor.png https://raw.githubusercontent.com/BuiKent/Slicer-NeuroSurgery-Workstation/main/assets/screenshots/panel_en.png
+
+# 0 or 1: Define if the extension should be enabled after its installation.
+enabled 1

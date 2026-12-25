@@ -53,7 +53,21 @@ BRAIN_MASK_ATTRIBUTE = "TramUNao.BrainMaskFor"
 PREFETCH_DELAY_MS = 3000
 # On the ruler lines that show where D1 / D2 were measured (replaced at each measurement).
 DIAMETER_LINE_ATTRIBUTE = "TramUNao.DiameterLine"
-WORKSTATION_DIR = os.environ.get("SLICER_TRACTO_DIR") or os.path.dirname(_HERE)
+def _resolve_workstation_dir():
+    """Find the folder holding scripts 00_..03_ in both git-clone and Slicer-Extension layouts."""
+    candidates = [
+        os.environ.get("SLICER_TRACTO_DIR", "").strip(),
+        os.path.dirname(_HERE),
+        os.path.join(_HERE, "TramUNaoScripts"),
+        _HERE,
+    ]
+    for folder in candidates:
+        if folder and os.path.isfile(os.path.join(folder, "02_slicer_pro_views_and_tract_dock.py")):
+            return folder
+    return os.environ.get("SLICER_TRACTO_DIR") or os.path.dirname(_HERE)
+
+
+WORKSTATION_DIR = _resolve_workstation_dir()
 
 # Standard tumour compartments: (name, RGB). Colours follow the existing 3D scenes.
 TUMOR_SEGMENTS = [

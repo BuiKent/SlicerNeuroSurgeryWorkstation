@@ -205,7 +205,7 @@ class CaptionTests(unittest.TestCase):
     def test_caption_renders_in_the_lower_left(self):
         rw, ren = _scene(size=(400, 300))
         before = _pixels(rw)
-        ren.AddActor2D(sm.make_caption_actor(["Bó sợi gần u nhất", "AF_L   min 0,0 mm"], sm.find_font_file()))
+        ren.AddViewProp(sm.make_caption_actor(["Bó sợi gần u nhất", "AF_L   min 0,0 mm"], sm.find_font_file()))
         rw.Render()
         after = _pixels(rw)
         changed = (abs(after - before).sum(axis=2) > 30)

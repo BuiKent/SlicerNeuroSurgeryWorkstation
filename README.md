@@ -2,6 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
+[![CI](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/actions/workflows/ci.yml/badge.svg)](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![3D Slicer 5.x](https://img.shields.io/badge/3D%20Slicer-5.x-blue.svg)](https://download.slicer.org)
 [![Languages: EN | VI](https://img.shields.io/badge/UI-English%20%7C%20Ti%E1%BA%BFng%20Vi%E1%BB%87t-orange.svg)](#language-switching-english--vietnamese)
@@ -12,19 +13,21 @@ A bilingual (English / Vietnamese) neurosurgical planning workstation built on *
 > **Research & Educational Use Notice**
 > This software is provided for research, surgical education, and visualization. It is not a certified medical device (not FDA-cleared or CE-marked) and must not be used as the sole basis for clinical diagnosis or treatment decisions. All automated segmentations, measurements, and tract distances require slice-by-slice verification by a qualified clinician.
 
-## Screenshots
+## Demo & Screenshots
 
-Rendered from Slicer's public sample data set `MRHead`; no patient data is shown.
+Rendered from Slicer's public sample dataset `MRHead` (with a synthetic demo target and vessels for visualization); no patient data is shown.
 
-| Real brain (cortex grown from the white matter) | Operating position on the OR table |
+<p align="center">
+  <img src="assets/screenshots/demo.gif" alt="Animated demo: real brain cortex, glass head, operating table with 15-degree bed elevation, stepped 4-layer opening, and custom surgical corridor" width="760" />
+</p>
+
+| Real brain (cortex grown from white matter) | Operating position (`bed up 15°`, 3-pin Mayfield) |
 |:---:|:---:|
-| <img src="assets/screenshots/real_brain.png" alt="3D cortex surface rebuilt from a T1 MRI" width="420" /> | <img src="assets/screenshots/operating_table.png" alt="Patient model in the supine position on an operating table with a head clamp" width="420" /> |
+| <img src="assets/screenshots/real_brain.png" alt="3D cortex surface rebuilt from a T1 MRI" width="420" /> | <img src="assets/screenshots/operating_table.png" alt="Supine operating position with 15-degree bed elevation, opened surgical window, and 3-pin Mayfield head clamp" width="420" /> |
 
-<img src="assets/screenshots/panel_en.png" alt="The 3D Station panel in English" width="250" align="right" />
-
-The 3D Station panel (right) in English: build by part, quick views, pictures and 360° video, and the **3D surgery** section with layer opening, carving pen, operating positions and the custom corridor with its clearance list.
-
-<br clear="right" />
+| Stepped 4-layer opening & custom surgical corridor | 3D Station floating panel (English / Vietnamese) |
+|:---:|:---:|
+| <img src="assets/screenshots/corridor.png" alt="Stepped opening through scalp, skull, cortex, and white matter with custom surgical corridor showing vessel clearance" width="460" /> | <img src="assets/screenshots/panel_en.png" alt="The 3D Station panel in English" width="245" /> |
 
 ---
 
@@ -160,9 +163,14 @@ Headless Slicer module self-test (`TramUNaoTest`, drives real buttons on synthet
 
 ```text
 .
-├── TramUNao/                       # 9-step Slicer scripted module + TramUNaoLib helpers
+├── TramUNao/                       # 9-step Slicer scripted module + TramUNaoLib + Resources + CMakeLists
 │   ├── TramUNao.py
+│   ├── CMakeLists.txt
+│   ├── Resources/Icons/TramUNao.png
 │   └── TramUNaoLib/                # ai_tumor, hd_bet_mask, measurements, scene_media, series_roles, surgery_3d, ui_text
+├── CMakeLists.txt                  # Slicer Extension CMake packaging
+├── NeuroSurgeryWorkstation.s4ext   # Template descriptor for Slicer/ExtensionsIndex
+├── NeuroSurgeryWorkstation.png     # 128x128 Slicer extension icon
 ├── 00_segment_tumor_vessels_skull.py
 ├── 01_tractography_pipeline.py
 ├── 02_slicer_pro_views_and_tract_dock.py
@@ -174,8 +182,11 @@ Headless Slicer module self-test (`TramUNaoTest`, drives real buttons on synthet
 ├── cai_tieng_viet.bat              # Optional Windows Vietnamese UI installer for Slicer core
 ├── install_workstation.sh          # macOS / Linux startup installer
 ├── assets/donate/                  # PayPal and VietQR support QR codes
-├── assets/screenshots/             # Public sample (MRHead) documentation screenshots
+├── assets/screenshots/             # Public MRHead demo GIF and screenshots
+├── .github/                        # CI workflow and privacy-guarded issue / PR templates
+├── CHANGELOG.md                    # Release history
 ├── CITATION.cff                    # Citation metadata
+├── CONTRIBUTING.md                 # Contribution and patient-privacy guidelines
 ├── viet_hoa/                       # Vietnamese translation toolkit for 3D Slicer core UI
 ├── tests/                          # Unit tests
 ├── QUY_TAC_VA_CAI_DAT.md           # Technical notes & Slicer engineering conventions (Vietnamese)
@@ -189,7 +200,7 @@ Headless Slicer module self-test (`TramUNaoTest`, drives real buttons on synthet
 
 - Bug reports and feature requests: [GitHub Issues](https://github.com/BuiKent/Slicer-NeuroSurgery-Workstation/issues). Please include your Slicer version, operating system and the Python console output.
 - **Never attach patient data** (DICOM, screenshots with names or faces, 3D head reconstructions of real patients) to an issue. Reproduce the problem on Slicer's public sample data (`Sample Data` module, e.g. `MRBrainTumor1`) instead.
-- Pull requests are welcome; run the tests above before opening one.
+- Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and run the tests above before opening one.
 
 ---
 

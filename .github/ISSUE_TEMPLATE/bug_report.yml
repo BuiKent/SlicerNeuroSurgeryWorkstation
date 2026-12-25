@@ -1,0 +1,64 @@
+name: Bug report
+description: Report a bug or installation problem in 3D Slicer Brain Tumor Surgery Workstation
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue.
+        **Never upload or paste patient data** (DICOM files, names, IDs, screenshots showing faces, or 3D head reconstructions of real patients). Please reproduce using Slicer's public `Sample Data` (`MRHead` or `MRBrainTumor1`) whenever possible.
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Patient privacy confirmation
+      options:
+        - label: I confirm this report contains NO patient data (no DICOM, no names/IDs, no real-patient 2D/3D screenshots).
+          required: true
+
+  - type: input
+    id: slicer_version
+    attributes:
+      label: 3D Slicer version
+      placeholder: e.g. 3D Slicer 5.12.4
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the expected behavior and what occurred instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Load sample dataset (e.g. MRHead)
+        2. Open Brain Tumor Station / 3D Viewer
+        3. Click ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Python Console output / traceback
+      description: Paste any error output from Slicer's Python Console (Ctrl+3) after checking that no patient identifiers appear in file paths.
+      render: text

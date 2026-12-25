@@ -66,13 +66,21 @@ LOCAL_FFMPEG = os.path.join(SCRIPT_DIR, "bin", "ffmpeg.exe" if os.name == "nt" e
 
 def _load_scene_media():
     """TramUNaoLib.scene_media (glass look, picture, video); None if the module folder is missing."""
-    lib_parent = os.path.join(SCRIPT_DIR, "TramUNao")
-    if not os.path.isdir(os.path.join(lib_parent, "TramUNaoLib")):
+    candidates = (
+        os.path.join(SCRIPT_DIR, "TramUNao"),
+        os.path.dirname(SCRIPT_DIR),
+        SCRIPT_DIR,
+    )
+    for lib_parent in candidates:
+        if os.path.isdir(os.path.join(lib_parent, "TramUNaoLib")):
+            if lib_parent not in sys.path:
+                sys.path.insert(0, lib_parent)
+            break
+    try:
+        from TramUNaoLib import scene_media
+        return scene_media
+    except ImportError:
         return None
-    if lib_parent not in sys.path:
-        sys.path.insert(0, lib_parent)
-    from TramUNaoLib import scene_media
-    return scene_media
 
 
 def _load_surgery_3d():
@@ -3016,11 +3024,15 @@ def build_views_and_dock():
                 self._apply_dedicated_chrome(False)
                 self.set_viewer_layout("3D+2D")
                 if slicer.app.moduleManager().module("TramUNao") is None:
-                    mod_file = os.path.join(SCRIPT_DIR, "TramUNao", "TramUNao.py")
-                    if os.path.isfile(mod_file):
-                        fm = slicer.app.moduleManager().factoryManager()
-                        fm.registerModule(qt.QFileInfo(mod_file))
-                        fm.loadModules(["TramUNao"])
+                    for mod_file in (
+                        os.path.join(SCRIPT_DIR, "TramUNao", "TramUNao.py"),
+                        os.path.join(os.path.dirname(SCRIPT_DIR), "TramUNao.py"),
+                    ):
+                        if os.path.isfile(mod_file):
+                            fm = slicer.app.moduleManager().factoryManager()
+                            fm.registerModule(qt.QFileInfo(mod_file))
+                            fm.loadModules(["TramUNao"])
+                            break
                 if slicer.app.moduleManager().module("TramUNao") is not None:
                     slicer.util.selectModule("TramUNao")
                     try:

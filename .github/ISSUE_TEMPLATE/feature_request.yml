@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a neurosurgical workflow, 3D visualization, or usability improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: clinical_need
+    attributes:
+      label: Clinical or research use case
+      description: What planning, teaching, or research problem would this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe how you envision the control, measurement, or workflow.
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: References or examples (optional)
+      description: Links to papers, Slicer modules, or public datasets (never attach patient data).
