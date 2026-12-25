@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
+# Backups and OS junk
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local tools and generated runtime outputs
+bin/
+out/
+scratch/
+*.mrb
+*.nrrd
+*.nii
+*.nii.gz
+*.vtp
+*.stl
+*.mp4
+*.log
