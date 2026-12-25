@@ -347,15 +347,16 @@ class SurgicalStageTest(unittest.TestCase):
     def test_all_five_positions_build_unpickable_table_and_body(self):
         head = _sphere(90.0, res=48)
         stage = s3.SurgicalStage(_points(head))
-        self.assertEqual(len(stage.actors()), 9)
+        self.assertEqual(len(stage.actors()), 10)
         for actor in stage.actors():
             self.assertEqual(actor.GetPickable(), 0)
         for pos_key in s3.POSITION_KEYS:
-            stage.set_pose(pos_key, 0.0, 0.0, 0.0)
+            stage.set_pose(pos_key, 0.0, 0.0, 0.0, 15.0)
             self.assertGreater(stage.drape_actor.GetMapper().GetInput().GetNumberOfPoints(), 100)
             self.assertGreater(stage.pad_actor.GetMapper().GetInput().GetNumberOfPoints(), 20)
             self.assertGreater(stage.neck_actor.GetMapper().GetInput().GetNumberOfPoints(), 50)
             self.assertGreater(stage.clamp_actor.GetMapper().GetInput().GetNumberOfPoints(), 20)
+            self.assertGreater(stage.floor_actor.GetMapper().GetInput().GetNumberOfPoints(), 4)
 
     def test_table_pad_sits_on_the_dependent_side_for_each_position(self):
         head = _sphere(90.0, res=40)
@@ -441,6 +442,59 @@ class SurgicalStageTest(unittest.TestCase):
             border_lit = lit[0, :].mean() + lit[-1, :].mean() + lit[:, 0].mean() + lit[:, -1].mean()
             self.assertLess(border_lit, 0.08, f"{pos_key}: stage clipped by viewport border ({border_lit:.3f})")
         rw.Finalize()
+
+    def test_bed_elevation_tilts_tabletop_while_keeping_pedestal_flat_on_floor(self):
+        head = _sphere(90.0, res=40)
+        stage = s3.SurgicalStage(_points(head))
+        stage.set_pose("supine", 0.0, 0.0, 0.0, bed_deg=25.0)
+        _pos, _up, ceiling_h = s3.surgical_camera("supine", (0, 0, 0), 400.0, bed_deg=25.0)
+        # Head end (+z) now has a positive component along the room ceiling (elevated above feet).
+        self.assertAlmostEqual(float(ceiling_h[2]), np.sin(np.radians(25.0)), places=6)
+        # Tabletop pad is tilted relative to floor: head end of pad sits higher along ceiling_h than foot end.
+        pad = self._world_points(stage.pad_actor)
+        head_pad_h = float((pad[pad[:, 2] > -400.0] @ ceiling_h).mean())
+        foot_pad_h = float((pad[pad[:, 2] < -900.0] @ ceiling_h).mean())
+        self.assertGreater(head_pad_h - foot_pad_h, 250.0)
+        # Floor actor stays strictly perpendicular to ceiling_h (zero tilt across its whole span).
+        floor_pts = self._world_points(stage.floor_actor)
+        floor_h = floor_pts @ ceiling_h
+        self.assertLess(float(floor_h.max() - floor_h.min()), 20.0)
+
+    def test_suggest_pose_puts_lesion_near_apex_within_safe_neck_limits(self):
+        cases = [
+            ("right_frontal", (45.0, 75.0, 30.0), (0.0, 0.0, 0.0), {"supine"}),
+            ("left_temporal", (-82.0, 5.0, 10.0), (0.0, 0.0, 0.0), {"lateral_right"}),
+            ("right_retrosigmoid", (65.0, -55.0, -10.0), (0.0, 0.0, 0.0), {"lateral_left", "prone"}),
+            ("midline_occipital", (0.0, -85.0, -15.0), (0.0, 0.0, 0.0), {"prone"}),
+            ("left_parasagittal_vertex", (-25.0, 20.0, 82.0), (0.0, 0.0, 0.0), {"supine"}),
+        ]
+        for name, entry, target, allowed_pos in cases:
+            rec = s3.suggest_pose_for_target(entry, target, bed_deg=15.0)
+            self.assertIn(rec["position"], allowed_pos, f"{name}: got {rec}")
+            self.assertLessEqual(abs(rec["turn_deg"]), 60)
+            self.assertTrue(-25 <= rec["flex_deg"] <= 30)
+            self.assertLessEqual(abs(rec["tilt_deg"]), 20)
+            # Verify geometrically that the outward axis actually aligns near ceiling zenith.
+            _p, _u, ceil_h = s3.surgical_camera(
+                rec["position"], target, 400.0,
+                rec["turn_deg"], rec["flex_deg"], rec["tilt_deg"], bed_deg=rec["bed_deg"],
+            )
+            u_h = np.asarray(entry, float) - np.asarray(target, float)
+            u_h /= np.linalg.norm(u_h)
+            actual_deg = np.degrees(np.arccos(np.clip(float(u_h @ ceil_h), -1.0, 1.0)))
+            self.assertAlmostEqual(actual_deg, rec["zenith_angle_deg"], delta=0.2)
+            self.assertLess(actual_deg, 25.0, f"{name}: too far from apex ({actual_deg:.1f} deg, {rec})")
+
+    def test_approach_presets_have_valid_positions_and_pose_labels(self):
+        self.assertEqual(s3.pose_label("supine", 30, -15, 5, bed_deg=15),
+                         "Nằm ngửa · nâng bàn 15° · xoay trái 30° · ngửa 15° · nghiêng trái 5°")
+        self.assertEqual(s3.pose_label("sitting", 0, 25, 0, bed_deg=20), "Ngồi · cúi 25°")
+        for key, _lbl, pos_key, trn, flx, tlt, bed in s3.APPROACH_PRESETS[1:]:
+            self.assertIn(pos_key, s3.POSITION_KEYS, key)
+            pos, up, ceil = s3.surgical_camera(pos_key, (0, 0, 0), 300.0, trn, flx, tlt, bed_deg=bed)
+            self.assertAlmostEqual(float(np.linalg.norm(pos)), 300.0, places=5)
+            self.assertAlmostEqual(float(np.linalg.norm(up)), 1.0, places=5)
+            self.assertAlmostEqual(float(np.linalg.norm(ceil)), 1.0, places=5)
 
 
 if __name__ == "__main__":

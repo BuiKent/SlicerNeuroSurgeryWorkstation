@@ -438,8 +438,44 @@ def head_rotation(turn_deg=0.0, flex_deg=0.0, tilt_deg=0.0):
     return _rot_z(turn_deg) @ _rot_x(-flex_deg) @ _rot_y(-tilt_deg)
 
 
+# Canonical table rotation around body z-axis (mapping -y onto the dependent side).
+_TABLE_Z_DEG = {
+    "supine": 0.0,
+    "prone": 180.0,
+    "lateral_left": -90.0,
+    "lateral_right": 90.0,
+    "sitting": 0.0,
+}
+
+# Standard neurosurgical approach presets:
+# (key, label_vi, position, turn_deg, flex_deg, tilt_deg, bed_deg)
+APPROACH_PRESETS = (
+    ("custom", "Tùy chỉnh", None, 0, 0, 0, 0),
+    ("pterional_r", "Trán-thái dương (Pterional phải)", "supine", 30, -15, 5, 15),
+    ("pterional_l", "Trán-thái dương (Pterional trái)", "supine", -30, -15, -5, 15),
+    ("supraorbital", "Trên ổ mắt / Trán (Supraorbital)", "supine", 0, -15, 0, 15),
+    ("parasagittal", "Liên bán cầu / Cạnh xoang", "supine", 0, 20, 0, 20),
+    ("retrosigmoid_r", "Sau xoang sigma phải (Park-bench)", "lateral_left", 15, 20, 10, 15),
+    ("retrosigmoid_l", "Sau xoang sigma trái (Park-bench)", "lateral_right", -15, 20, -10, 15),
+    ("suboccipital_prone", "Hố sau đường giữa (Concorde sấp)", "prone", 0, 25, 0, 20),
+    ("suboccipital_sitting", "Hố sau tư thế ngồi", "sitting", 0, 25, 0, 0),
+)
+
+
+def room_rotation_in_body(position, bed_deg=0.0):
+    """3x3 rotation mapping room-level vectors (ceiling, floor) into tilted tabletop/body RAS.
+
+    A positive `bed_deg` elevates the head end of a recumbent table (Reverse Trendelenburg).
+    In tabletop coordinates the room ceiling tilts toward +z (head end) by `bed_deg`.
+    """
+    if position == "sitting" or abs(float(bed_deg)) < 1e-6:
+        return np.eye(3, dtype=float)
+    rt = _rot_z(_TABLE_Z_DEG[position])
+    return rt @ _rot_x(float(bed_deg)) @ rt.T
+
+
 def surgical_camera(position, focal, distance, turn_deg=0.0, flex_deg=0.0, tilt_deg=0.0,
-                    elevation_deg=SURGEON_ELEVATION_DEG):
+                    elevation_deg=SURGEON_ELEVATION_DEG, bed_deg=0.0):
     """(camera position, view up, ceiling direction) in scene RAS for an operating position.
 
     The surgeon stands on the `toward-surgeon` side of the table and looks down at
@@ -449,8 +485,9 @@ def surgical_camera(position, focal, distance, turn_deg=0.0, flex_deg=0.0, tilt_
     entry = {p[0]: p for p in SURGICAL_POSITIONS}.get(position)
     if entry is None:
         raise ValueError(f"Tư thế không rõ: {position}")
-    ceiling_b = np.asarray(entry[2], float)
-    surgeon_b = np.asarray(entry[3], float)
+    r_room = room_rotation_in_body(position, bed_deg)
+    ceiling_b = r_room @ np.asarray(entry[2], float)
+    surgeon_b = r_room @ np.asarray(entry[3], float)
     e = math.radians(float(elevation_deg))
     view_b = surgeon_b * math.cos(e) + ceiling_b * math.sin(e)
     up_b = ceiling_b * math.cos(e) - surgeon_b * math.sin(e)
@@ -476,10 +513,92 @@ def fit_distance(points, focal, view_angle_deg, margin=1.08):
     return margin * reach / math.sin(half)
 
 
-def pose_label(position, turn_deg=0.0, flex_deg=0.0, tilt_deg=0.0):
-    """'Nằm ngửa · xoay trái 30° · cúi 10°' (zero angles left out)."""
+def suggest_pose_for_target(entry, target, head_center=None, bed_deg=15.0):
+    """A starting pose that turns the entry-to-target axis as close to vertical as it can.
+
+    A geometric heuristic, not a positioning rule: it turns the axis `entry - target` (or
+    `entry - head_center` when the two points coincide) towards the ceiling, inside these
+    neck limits: |turn| <= 60, flex in [-25, 30], |tilt| <= 20 degrees. Supine wins near-ties,
+    then lateral (only with the lesion side up), then prone. A vertical axis suits a
+    convexity lesion. It does not suit approaches positioned by other landmarks, such as the
+    pterional approach (malar eminence highest, Sylvian fissure vertical) or a gravity-assisted
+    interhemispheric approach (the hemisphere hangs down). The surgeon adjusts from here.
+
+    Returns dict: {position, turn_deg, flex_deg, tilt_deg, bed_deg, zenith_angle_deg}.
+    """
+    axis = np.asarray(entry, dtype=float) - np.asarray(target, dtype=float)
+    norm = float(np.linalg.norm(axis))
+    if norm < 1e-3 and head_center is not None:
+        axis = np.asarray(entry, dtype=float) - np.asarray(head_center, dtype=float)
+        norm = float(np.linalg.norm(axis))
+    if norm < 1e-3:
+        raise ValueError("Không xác định được trục tiếp cận từ điểm vào tới đích.")
+    u_h = axis / norm
+
+    bed = float(np.clip(bed_deg, 0.0, 30.0))
+    # Small clinical-ease preference: supine > lateral > prone when alignment is nearly tied.
+    pos_bonus = {"supine": 0.015, "lateral_left": 0.004, "lateral_right": 0.004, "prone": 0.0}
+    ceilings = {p[0]: room_rotation_in_body(p[0], bed) @ np.asarray(p[2], float) for p in SURGICAL_POSITIONS}
+
+    best = None
+    # Coarse search over safe physiological cervical range (5 deg step), then refine to 1 deg.
+    turns_c = np.arange(-60, 61, 10, dtype=float)
+    flexs_c = np.arange(-25, 31, 5, dtype=float)
+    tilts_c = np.arange(-20, 21, 5, dtype=float)
+
+    for pos_key in ("supine", "prone", "lateral_left", "lateral_right"):
+        ceil_b = ceilings[pos_key]
+        # Restrict lateral positions to putting the lesion side UP (never crushing the lesion side).
+        if pos_key == "lateral_left" and u_h[0] < -0.15:
+            continue
+        if pos_key == "lateral_right" and u_h[0] > 0.15:
+            continue
+
+        local_best = None
+        for flx in flexs_c:
+            rx = _rot_x(-flx)
+            for tlt in tilts_c:
+                v_ft = rx @ (_rot_y(-tlt) @ u_h)
+                for trn in turns_c:
+                    v_b = _rot_z(trn) @ v_ft
+                    dot = float(np.clip(v_b @ ceil_b, -1.0, 1.0))
+                    strain = 0.008 * ((trn / 60.0) ** 2 + (flx / 30.0) ** 2 + (tlt / 20.0) ** 2)
+                    score = dot - strain + pos_bonus[pos_key]
+                    if local_best is None or score > local_best[0]:
+                        local_best = (score, dot, trn, flx, tlt)
+
+        # Fine 1-degree neighborhood refinement around the coarse winner.
+        _, _, t0, f0, l0 = local_best
+        for flx in range(max(-25, int(f0) - 5), min(30, int(f0) + 5) + 1, 1):
+            rx = _rot_x(-flx)
+            for tlt in range(max(-20, int(l0) - 5), min(20, int(l0) + 5) + 1, 1):
+                v_ft = rx @ (_rot_y(-tlt) @ u_h)
+                for trn in range(max(-60, int(t0) - 10), min(60, int(t0) + 10) + 1, 1):
+                    v_b = _rot_z(trn) @ v_ft
+                    dot = float(np.clip(v_b @ ceil_b, -1.0, 1.0))
+                    strain = 0.008 * ((trn / 60.0) ** 2 + (flx / 30.0) ** 2 + (tlt / 20.0) ** 2)
+                    score = dot - strain + pos_bonus[pos_key]
+                    if best is None or score > best[0]:
+                        best = (score, dot, pos_key, int(trn), int(flx), int(tlt))
+
+    _score, dot, pos_key, turn_i, flex_i, tilt_i = best
+    zenith_deg = round(math.degrees(math.acos(float(np.clip(dot, -1.0, 1.0)))), 1)
+    return {
+        "position": pos_key,
+        "turn_deg": turn_i,
+        "flex_deg": flex_i,
+        "tilt_deg": tilt_i,
+        "bed_deg": int(round(bed)),
+        "zenith_angle_deg": zenith_deg,
+    }
+
+
+def pose_label(position, turn_deg=0.0, flex_deg=0.0, tilt_deg=0.0, bed_deg=0.0):
+    """'Nằm ngửa · nâng bàn 15° · xoay trái 30° · cúi 10°' (zero angles left out)."""
     name = {p[0]: p[1] for p in SURGICAL_POSITIONS}.get(position, position)
     parts = [name]
+    if position != "sitting" and round(bed_deg) > 0:
+        parts.append(f"nâng bàn {abs(round(bed_deg))}°")
     if round(turn_deg):
         parts.append(f"xoay {'trái' if turn_deg > 0 else 'phải'} {abs(round(turn_deg))}°")
     if round(flex_deg):
@@ -494,12 +613,14 @@ def pose_label(position, turn_deg=0.0, flex_deg=0.0, tilt_deg=0.0):
 # ---------------------------------------------------------------------------
 
 STAGE_COLORS = {
-    "skin": (0.82, 0.63, 0.53),
+    # Matched directly to LAYER_RGB["scalp"] so the flexible neck blends smoothly into the T1 head.
+    "skin": LAYER_RGB["scalp"],
     "drape": (0.14, 0.37, 0.43),
     "pad": (0.17, 0.20, 0.24),
     "bolster": (0.24, 0.28, 0.33),
-    "metal": (0.60, 0.65, 0.70),
-    "base": (0.26, 0.30, 0.35),
+    "metal": (0.62, 0.67, 0.72),
+    "base": (0.27, 0.31, 0.36),
+    "floor": (0.09, 0.12, 0.16),
 }
 
 # Overview camera vectors in body RAS (R=+x, A=+y, S=+z): (view_dir, up_dir).
@@ -538,10 +659,11 @@ def head_frame_from_points(surface_points):
     neck_ry = float(np.clip(0.5 * (np.percentile(band[:, 1], 95.0) - np.percentile(band[:, 1], 5.0)), 48.0 * scale, 76.0 * scale))
 
     center = np.array([x_mid, float(np.median(pts[:, 1])), 0.5 * (z_min + z_max)], dtype=float)
-    # Top of the neck extends well inside the bottom of the MRI head volume so extreme extension
-    # (+25..-40 deg) never exposes the flat bottom cut of the scan; pivot sits at the lower neck.
-    neck_top = np.array([x_neck, y_neck, z_min + 26.0 * scale], dtype=float)
-    neck_pivot = np.array([x_neck, y_neck, z_min - 20.0 * scale], dtype=float)
+    # Anatomically the cervical column sits posterior to the chin: shifting the top slightly
+    # posterior avoids protruding under the jaw while keeping the scan bottom sealed at -40..+40 deg.
+    y_cerv = y_neck - 0.05 * depth
+    neck_top = np.array([x_neck, y_cerv, z_min + 26.0 * scale], dtype=float)
+    neck_pivot = np.array([x_neck, y_cerv, z_min - 20.0 * scale], dtype=float)
     return {
         "center": center,
         "neck_top": neck_top,
@@ -753,6 +875,7 @@ def _build_body_and_table_geometry(position, scale):
     bolster_parts = []
     metal_parts = []
     base_parts = []
+    floor_parts = []
 
     # Exposed upper-neck base / trapezius collar (connects smoothly to the flexible neck tube).
     skin_parts.append(_ellipsoid_poly((0.0, -6.0 * s, -34.0 * s), (118.0 * s, 68.0 * s, 44.0 * s), res=24))
@@ -793,8 +916,10 @@ def _build_body_and_table_geometry(position, scale):
                 (side * 265.0 * s, -154.0 * s, -595.0 * s),
                 (side * 265.0 * s, 400.0 * s, -540.0 * s),
             ], 12.0 * s))
+        hinge_b = np.array([0.0, 130.0 * s, -620.0 * s], dtype=float)
         base_parts.append(_box_poly((0.0, 130.0 * s, -770.0 * s), (170.0 * s, 190.0 * s, 300.0 * s)))
         base_parts.append(_box_poly((0.0, 150.0 * s, -935.0 * s), (520.0 * s, 680.0 * s, 50.0 * s)))
+        floor_parts.append(_box_poly((0.0, 150.0 * s, -968.0 * s), (760.0 * s, 940.0 * s, 12.0 * s)))
         # Sitting-position cross-bar Mayfield frame rising cleanly behind the upper backrest
         metal_parts.append(_tube_poly([
             (-265.0 * s, -154.0 * s, -220.0 * s),
@@ -811,8 +936,6 @@ def _build_body_and_table_geometry(position, scale):
         drape_parts.append(_capsule_poly((0.0, -4.0 * s, -125.0 * s), (0.0, -8.0 * s, -540.0 * s), 156.0 * s, 146.0 * s, rx_scale=1.18, ry_scale=0.66, n_rings=8))
         drape_parts.append(_ellipsoid_poly((0.0, -6.0 * s, -570.0 * s), (176.0 * s, 106.0 * s, 105.0 * s), res=24))
         is_lateral = position in ("lateral_left", "lateral_right")
-        # Arms: tucked alongside in supine/prone; in lateral/park-bench the upper arm rests snugly
-        # along the flank/hip and the dependent lower arm extends slightly forward on the mattress.
         for side in (-1.0, 1.0):
             if is_lateral:
                 top_arm = (position == "lateral_left" and side > 0) or (position == "lateral_right" and side < 0)
@@ -830,7 +953,6 @@ def _build_body_and_table_geometry(position, scale):
                 wr = (side * 188.0 * s, 8.0 * s, -630.0 * s)
             drape_parts.append(_capsule_poly(sh, el, 47.0 * s, 40.0 * s, n_rings=6))
             drape_parts.append(_capsule_poly(el, wr, 38.0 * s, 29.0 * s, n_rings=6))
-        # Legs extending to the foot end (gently flexed at the knee in lateral position)
         for side in (-1.0, 1.0):
             hip = (side * 94.0 * s, -6.0 * s, -585.0 * s)
             knee_y = (36.0 * s if side > 0 else 10.0 * s) if is_lateral else -4.0 * s
@@ -839,14 +961,10 @@ def _build_body_and_table_geometry(position, scale):
             drape_parts.append(_capsule_poly(hip, knee, 73.0 * s, 55.0 * s, n_rings=7))
             drape_parts.append(_capsule_poly(knee, foot, 53.0 * s, 37.0 * s, n_rings=7))
 
-        # Build the table in canonical supine coords (table pad lies on -y, floor is -y),
-        # then rotate around z (the body long axis) to put the table under the dependent side.
         if position == "supine":
-            table_z_deg = 0.0
             pad_surface_dist = 112.0 * s
         elif position == "prone":
-            table_z_deg = 180.0
-            pad_surface_dist = 148.0 * s  # space for paired chest/iliac bolsters
+            pad_surface_dist = 148.0 * s
             for side in (-1.0, 1.0):
                 bolster_parts.append(_capsule_poly(
                     (side * 92.0 * s, 118.0 * s, -155.0 * s),
@@ -854,23 +972,19 @@ def _build_body_and_table_geometry(position, scale):
                     34.0 * s, 34.0 * s, n_rings=6,
                 ))
         elif position == "lateral_left":
-            table_z_deg = -90.0  # -y maps to -x (patient's left side rests on the table)
             pad_surface_dist = 226.0 * s
-            # Axillary roll neatly tucked under the dependent chest + dorsal support pad
             bolster_parts.append(_capsule_poly((-188.0 * s, -85.0 * s, -235.0 * s), (-188.0 * s, 85.0 * s, -235.0 * s), 34.0 * s, 34.0 * s, n_rings=5))
             bolster_parts.append(_box_poly((-142.0 * s, -132.0 * s, -365.0 * s), (135.0 * s, 44.0 * s, 215.0 * s)))
         else:  # lateral_right
-            table_z_deg = 90.0  # -y maps to +x (patient's right side rests on the table)
             pad_surface_dist = 226.0 * s
             bolster_parts.append(_capsule_poly((188.0 * s, -85.0 * s, -235.0 * s), (188.0 * s, 85.0 * s, -235.0 * s), 34.0 * s, 34.0 * s, n_rings=5))
             bolster_parts.append(_box_poly((142.0 * s, -132.0 * s, -365.0 * s), (135.0 * s, 44.0 * s, 215.0 * s)))
 
-        rt = _rot_z(table_z_deg)
+        rt = _rot_z(_TABLE_Z_DEG[position])
         pad_thick = 58.0 * s
         pad_y = -(pad_surface_dist + 0.5 * pad_thick)
         frame_y = pad_y - 0.5 * pad_thick - 20.0 * s
 
-        # Three segmented OR mattress sections (upper torso, pelvis, legs) with realistic gaps
         sec_specs = [
             (-265.0 * s, 420.0 * s),
             (-675.0 * s, 370.0 * s),
@@ -879,20 +993,25 @@ def _build_body_and_table_geometry(position, scale):
         table_w = 540.0 * s
         for z_c, z_len in sec_specs:
             pad_parts.append(_box_poly(rt @ np.array([0.0, pad_y, z_c]), (table_w, pad_thick, z_len), rt))
-        # Metal under-frame & side rails
         metal_parts.append(_box_poly(rt @ np.array([0.0, frame_y, -740.0 * s]), (490.0 * s, 34.0 * s, 1340.0 * s), rt))
         for side in (-1.0, 1.0):
             p_head = rt @ np.array([side * 288.0 * s, pad_y - 6.0 * s, -75.0 * s])
             p_foot = rt @ np.array([side * 288.0 * s, pad_y - 6.0 * s, -1420.0 * s])
             metal_parts.append(_tube_poly([p_head, p_foot], 11.0 * s))
-        # Hydraulic pedestal & floor base extending toward floor (-y before rotation)
+
+        # Hydraulic pedestal + floor platform hinge at the center underneath the tabletop so the
+        # tabletop tilts smoothly on bed elevation while the column and floor stay horizontal.
+        hinge_local = np.array([0.0, frame_y - 12.0 * s, -690.0 * s], dtype=float)
+        hinge_b = rt @ hinge_local
         col_h = 370.0 * s
         col_y = frame_y - 0.5 * col_h - 15.0 * s
         base_y = frame_y - col_h - 40.0 * s
+        floor_y = base_y - 34.0 * s
+        base_parts.append(_ellipsoid_poly(hinge_b, (42.0 * s, 42.0 * s, 42.0 * s), res=14))
         base_parts.append(_box_poly(rt @ np.array([0.0, col_y, -690.0 * s]), (185.0 * s, col_h, 230.0 * s), rt))
         base_parts.append(_box_poly(rt @ np.array([0.0, base_y, -710.0 * s]), (520.0 * s, 54.0 * s, 780.0 * s), rt))
+        floor_parts.append(_box_poly(rt @ np.array([0.0, floor_y, -690.0 * s]), (780.0 * s, 12.0 * s, 1180.0 * s), rt))
 
-        # Mayfield table-end dual mounting posts protruding past the head edge of the table
         mount_z = -55.0 * s
         anchor_local = np.array([0.0, frame_y + 10.0 * s, 28.0 * s], dtype=float)
         for side in (-1.0, 1.0):
@@ -910,14 +1029,23 @@ def _build_body_and_table_geometry(position, scale):
     bolster_poly = _merge_polys(bolster_parts)
     metal_poly = _merge_polys(metal_parts)
     base_poly = _merge_polys(base_parts)
+    floor_poly = _merge_polys(floor_parts)
 
     sample = []
-    for p in (skin_poly, drape_poly, pad_poly, metal_poly, base_poly):
+    for p in (skin_poly, drape_poly, pad_poly, metal_poly):
         if p.GetNumberOfPoints() > 0:
             arr = vtk_to_numpy(p.GetPoints().GetData())
             step = max(1, len(arr) // 160)
             sample.append(arr[::step])
     sample_points_b = np.vstack(sample) if sample else np.zeros((1, 3), dtype=float)
+
+    base_sample = []
+    for p in (base_poly, floor_poly):
+        if p.GetNumberOfPoints() > 0:
+            arr = vtk_to_numpy(p.GetPoints().GetData())
+            step = max(1, len(arr) // 120)
+            base_sample.append(arr[::step])
+    base_sample_b = np.vstack(base_sample) if base_sample else np.zeros((1, 3), dtype=float)
 
     return {
         "skin": skin_poly,
@@ -926,26 +1054,27 @@ def _build_body_and_table_geometry(position, scale):
         "bolster": bolster_poly,
         "metal": metal_poly,
         "base": base_poly,
+        "floor": floor_poly,
+        "hinge_b": hinge_b,
         "clamp_anchor_b": clamp_anchor_b,
         "sample_points_b": sample_points_b,
+        "base_sample_b": base_sample_b,
     }
 
 
 def _build_head_clamp_c_arm(frame):
-    """Mayfield-style U-clamp + bilateral pins in head RAS (rotates with the head, never clips the face).
+    """Authentic Mayfield 3-pin skull clamp in head RAS (1-pin torque side + 2-pin swivel rocker).
 
-    The U-arch runs along the posterior/inferior skull base so even in lateral positions the
-    bar stays behind the ears and never sticks up across the cheek or temporal field.
+    The U-arch wraps behind the occiput/mastoid zone so it never crosses the face or vertex.
     """
     s = frame["scale"]
     cx, cy = float(frame["center"][0]), float(frame["center"][1])
     z_pin = float(frame["z_min"] + 0.44 * frame["head_height"])
-    half_w = 0.51 * frame["head_width"] + 11.0 * s
-    y_pin = cy - 0.14 * frame["head_depth"]  # posterior mastoid/temporal zone, behind the ear
+    half_w = 0.51 * frame["head_width"] + 12.0 * s
+    y_pin = cy - 0.14 * frame["head_depth"]  # posterior temporal/mastoid zone behind the ears
     y_back = cy - 0.56 * frame["head_depth"] - 24.0 * s
     z_joint = float(frame["z_min"] + 0.18 * frame["head_height"])
 
-    # Horizontal-posterior U-clamp wrapping behind the occiput rather than hanging low under the chin
     u_pts = [
         (cx - half_w - 18.0 * s, y_pin, z_pin),
         (cx - half_w - 20.0 * s, y_back + 22.0 * s, z_joint + 18.0 * s),
@@ -956,12 +1085,32 @@ def _build_head_clamp_c_arm(frame):
         (cx + half_w + 18.0 * s, y_pin, z_pin),
     ]
     parts = [_tube_poly(u_pts, 8.0 * s)]
-    for side in (-1.0, 1.0):
-        outer = (cx + side * (half_w + 18.0 * s), y_pin, z_pin)
-        tip = (cx + side * (0.47 * frame["head_width"]), y_pin, z_pin)
-        parts.append(_tube_poly([outer, tip], 5.0 * s))
+
+    # Right side (+x): single Mayfield torque-screw pin with knurled outer cylinder knob
+    r_outer = (cx + half_w + 30.0 * s, y_pin, z_pin)
+    r_arm = (cx + half_w + 18.0 * s, y_pin, z_pin)
+    r_tip = (cx + 0.47 * frame["head_width"], y_pin, z_pin)
+    parts.append(_tube_poly([r_outer, r_arm], 9.0 * s))
+    parts.append(_tube_poly([r_arm, r_tip], 4.8 * s))
+
+    # Left side (-x): swivel rocker arm holding 2 parallel skull pins (36 mm AP spacing)
+    l_arm = (cx - half_w - 18.0 * s, y_pin, z_pin)
+    l_rocker_x = cx - half_w - 6.0 * s
+    pin_dy = 18.0 * s
+    parts.append(_tube_poly([l_arm, (l_rocker_x, y_pin, z_pin)], 6.5 * s))
+    parts.append(_tube_poly(
+        [(l_rocker_x, y_pin - pin_dy, z_pin), (l_rocker_x, y_pin + pin_dy, z_pin)],
+        6.0 * s,
+    ))
+    for dy in (-pin_dy, pin_dy):
+        parts.append(_tube_poly(
+            [(l_rocker_x, y_pin + dy, z_pin), (cx - 0.46 * frame["head_width"], y_pin + dy, z_pin)],
+            4.2 * s,
+        ))
+
+    # Starburst ratchet joint at the base of the U-arch
     joint_h = np.array([cx, y_back - 8.0 * s, z_joint - 6.0 * s], dtype=float)
-    parts.append(_ellipsoid_poly(joint_h, (15.0 * s, 15.0 * s, 15.0 * s), res=16))
+    parts.append(_ellipsoid_poly(joint_h, (16.0 * s, 16.0 * s, 16.0 * s), res=16))
     return _merge_polys(parts), joint_h
 
 
@@ -978,8 +1127,9 @@ def _build_neck_bridge(frame, rot_to_head, n_rings=12, n_theta=28):
     u_body = rot_to_head @ np.array([1.0, 0.0, 0.0])
     v_body = rot_to_head @ np.array([0.0, 1.0, 0.0])
 
-    rx_top, ry_top = frame["neck_rx"] * 1.02, frame["neck_ry"] * 1.02
-    rx_bot, ry_bot = 68.0 * s, 66.0 * s
+    # Slightly narrower anterior-posterior radius keeps the neck cleanly behind the chin on extension.
+    rx_top, ry_top = frame["neck_rx"] * 0.96, frame["neck_ry"] * 0.88
+    rx_bot, ry_bot = 68.0 * s, 64.0 * s
 
     thetas = np.linspace(0.0, 2.0 * math.pi, n_theta, endpoint=False)
     ct, st = np.cos(thetas), np.sin(thetas)
@@ -1002,11 +1152,11 @@ def _build_neck_bridge(frame, rot_to_head, n_rings=12, n_theta=28):
 
 
 class SurgicalStage:
-    """Operating table, draped patient body, flexible neck and Mayfield clamp for the 5 positions.
+    """Operating table, draped patient body, flexible neck and Mayfield 3-pin clamp for the 5 positions.
 
-    The patient's head stays fixed in scene RAS; the body and table carry the inverse head
-    rotation around the lower-neck pivot so the table stays level on screen while the head
-    turns, flexes and tilts inside the clamp.
+    The patient's head stays fixed in scene RAS; the body and tabletop carry the inverse head
+    rotation around the lower-neck pivot, while the hydraulic pedestal and OR floor stay level
+    with the true room horizon as `bed_deg` elevates the head of the table.
     """
 
     def __init__(self, head_points):
@@ -1017,44 +1167,55 @@ class SurgicalStage:
         self.turn_deg = 0.0
         self.flex_deg = 0.0
         self.tilt_deg = 0.0
+        self.bed_deg = 0.0
 
-        # Body & table actors (transformed by setUserMatrix into head RAS)
-        self.skin_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["skin"], specular=0.22, power=22.0)
+        # Tabletop & body actors (transformed by rot_to_head at neck_pivot)
+        # Match skin material lighting to CutLayer scalp for a seamless neck transition.
+        self.skin_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["skin"], specular=0.30, power=28.0)
+        self.skin_actor.GetProperty().SetAmbient(0.15)
+        self.skin_actor.GetProperty().SetDiffuse(0.85)
         self.drape_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["drape"], specular=0.10, power=12.0)
         self.pad_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["pad"], specular=0.16, power=16.0)
         self.bolster_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["bolster"], specular=0.14, power=14.0)
         self.metal_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["metal"], specular=0.55, power=40.0)
-        self.base_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["base"], specular=0.30, power=24.0)
-        self._body_actors = (
+        self._tabletop_actors = (
             self.skin_actor, self.drape_actor, self.pad_actor,
-            self.bolster_actor, self.metal_actor, self.base_actor,
+            self.bolster_actor, self.metal_actor,
         )
+
+        # Room-level actors: hydraulic column/base + subtle OR floor stay flat when bed elevates.
+        self.base_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["base"], specular=0.30, power=24.0)
+        self.floor_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["floor"], specular=0.04, power=8.0)
+        self._floor_actors = (self.base_actor, self.floor_actor)
 
         # Head-space actors: U-clamp stays on the skull; neck & articulated link bridge head <-> body.
         clamp_poly, self._clamp_joint_h = _build_head_clamp_c_arm(self.frame)
         self.clamp_actor = _stage_actor(clamp_poly, STAGE_COLORS["metal"], specular=0.55, power=40.0)
-        self.neck_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["skin"], specular=0.24, power=24.0)
+        self.neck_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["skin"], specular=0.30, power=28.0)
+        self.neck_actor.GetProperty().SetAmbient(0.15)
+        self.neck_actor.GetProperty().SetDiffuse(0.85)
         self.link_actor = _stage_actor(vtk.vtkPolyData(), STAGE_COLORS["metal"], specular=0.55, power=40.0)
 
         self._loaded_position = None
-        self.set_pose("supine", 0.0, 0.0, 0.0)
+        self.set_pose("supine", 0.0, 0.0, 0.0, 0.0)
 
     def actors(self):
-        return self._body_actors + (self.neck_actor, self.clamp_actor, self.link_actor)
+        return self._tabletop_actors + self._floor_actors + (self.neck_actor, self.clamp_actor, self.link_actor)
 
     def _geometry_for(self, position):
         if position not in self._geom_cache:
             self._geom_cache[position] = _build_body_and_table_geometry(position, self.frame["scale"])
         return self._geom_cache[position]
 
-    def set_pose(self, position, turn_deg=0.0, flex_deg=0.0, tilt_deg=0.0):
-        """Update table/body configuration and head-to-body transform for the given pose."""
+    def set_pose(self, position, turn_deg=0.0, flex_deg=0.0, tilt_deg=0.0, bed_deg=0.0):
+        """Update table/body configuration, bed elevation and head-to-body transform."""
         if position not in POSITION_KEYS:
             raise ValueError(f"Tư thế không rõ: {position}")
         self.position = position
         self.turn_deg = float(turn_deg)
         self.flex_deg = float(flex_deg)
         self.tilt_deg = float(tilt_deg)
+        self.bed_deg = 0.0 if position == "sitting" else float(np.clip(bed_deg, 0.0, 30.0))
 
         geom = self._geometry_for(position)
         if self._loaded_position != position:
@@ -1064,12 +1225,21 @@ class SurgicalStage:
             self.bolster_actor.GetMapper().SetInputData(geom["bolster"])
             self.metal_actor.GetMapper().SetInputData(geom["metal"])
             self.base_actor.GetMapper().SetInputData(geom["base"])
+            self.floor_actor.GetMapper().SetInputData(geom["floor"])
             self._loaded_position = position
 
         rot_to_head = head_rotation(self.turn_deg, self.flex_deg, self.tilt_deg).T
         pivot = self.frame["neck_pivot"]
-        for actor in self._body_actors:
+        for actor in self._tabletop_actors:
             _set_actor_matrix(actor, rot_to_head, pivot)
+
+        # Keep the pedestal & floor flat on the true room horizon, hinged under the tabletop.
+        r_room = room_rotation_in_body(position, self.bed_deg)
+        hinge_b = geom["hinge_b"]
+        rot_floor = rot_to_head @ r_room
+        t_floor = pivot + rot_to_head @ (hinge_b - r_room @ hinge_b)
+        for actor in self._floor_actors:
+            _set_actor_matrix(actor, rot_floor, t_floor)
 
         neck_poly = _build_neck_bridge(self.frame, rot_to_head)
         self.neck_actor.GetMapper().SetInputData(neck_poly)
@@ -1089,16 +1259,21 @@ class SurgicalStage:
         self.link_actor.GetMapper().SetInputData(link_poly)
 
     def overview_points_head(self):
-        """Coarse world points covering head + body + operating table in current head RAS."""
+        """Coarse world points covering head + body + operating table + pedestal in current head RAS."""
         geom = self._geometry_for(self.position)
         rot_to_head = head_rotation(self.turn_deg, self.flex_deg, self.tilt_deg).T
         pivot = self.frame["neck_pivot"]
         body_h = (geom["sample_points_b"] @ rot_to_head.T) + pivot[None, :]
-        return np.vstack([self.head_sample, body_h])
+        r_room = room_rotation_in_body(self.position, self.bed_deg)
+        hinge_b = geom["hinge_b"]
+        rot_floor = rot_to_head @ r_room
+        t_floor = pivot + rot_to_head @ (hinge_b - r_room @ hinge_b)
+        base_h = (geom["base_sample_b"] @ rot_floor.T) + t_floor[None, :]
+        return np.vstack([self.head_sample, body_h, base_h])
 
 
 def overview_camera(position, points_head, view_angle_deg=30.0, aspect=1.55,
-                    turn_deg=0.0, flex_deg=0.0, tilt_deg=0.0, margin=1.14):
+                    turn_deg=0.0, flex_deg=0.0, tilt_deg=0.0, margin=1.14, bed_deg=0.0):
     """3/4 room-level camera showing the full patient on the operating table with ceiling up.
 
     Returns (camera_position, focal_point, view_up) in head RAS.
@@ -1110,9 +1285,10 @@ def overview_camera(position, points_head, view_angle_deg=30.0, aspect=1.55,
         raise ValueError("Không có điểm để canh khung toàn thân.")
 
     view_b, up_b = OVERVIEW_VIEWS[position]
-    view_b = np.asarray(view_b, float)
+    r_room = room_rotation_in_body(position, bed_deg)
+    view_b = r_room @ np.asarray(view_b, float)
     view_b /= np.linalg.norm(view_b)
-    up_b = np.asarray(up_b, float)
+    up_b = r_room @ np.asarray(up_b, float)
     up_b = up_b - (up_b @ view_b) * view_b
     up_b /= np.linalg.norm(up_b)
 

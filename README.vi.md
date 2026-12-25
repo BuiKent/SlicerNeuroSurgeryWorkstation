@@ -33,7 +33,9 @@ Chạy dưới dạng menu nổi thu gọn (`340 px`, phím `N` ẩn/hiện) ho�
   - `Bó sợi + u`: hiển thị các bó sợi kèm chú thích khoảng cách gần u nhất tính trực tiếp trên cảnh hiện tại.
   - Lưu ảnh PNG và video xoay 360° MP4 H.264 (cần `ffmpeg`).
 - **Mổ 3D (`surgery_3d.py`)**:
-  - 4 lớp cắt được (`Da đầu`, `Xương sọ`, `Vỏ não`, `Chất trắng`), thanh `Mở lớp` 0 → 4, `Bút gọt` (`3 / 5 / 8 / 12 mm`) bằng chuột trái có hoàn tác/xóa gọt, và tư thế đầu phẫu thuật (`Nằm ngửa`, `Nằm sấp`, `Nằm nghiêng trái/phải`, `Ngồi` kèm góc xoay/cúi/nghiêng) đi kèm thân người phủ khăn mổ, cổ nối uốn theo góc xoay, bàn mổ và kẹp đầu Mayfield (`Bàn mổ`, `Toàn thân`).
+  - 4 lớp cắt được (`Da đầu`, `Xương sọ`, `Vỏ não`, `Chất trắng`), thanh `Mở lớp` 0 → 4 và `Bút gọt` (`3 / 5 / 8 / 12 mm`) bằng chuột trái có hoàn tác/xóa gọt.
+  - Định vị tư thế mổ (`Nằm ngửa`, `Nằm sấp`, `Nằm nghiêng trái/phải`, `Ngồi`, xoay/cúi/nghiêng và `Nâng bàn` 0–30°), 8 mẫu `Đường mổ` kinh điển (Pterional phải/trái, Supraorbital, Liên bán cầu/Cạnh xoang, Park-bench sau xoang sigma phải/trái, Concorde sấp, Hố sau ngồi) và nút 1 bấm **`Gợi ý tư thế`**: xoay trục từ u ra da về gần thẳng đứng trong giới hạn an toàn cột sống cổ. Hợp với u vòm sọ; đường trán-thái dương (pterional) hay liên bán cầu cho bán cầu rủ theo trọng lực vẫn phải chỉnh tay.
+  - Hệ bàn mổ hoàn chỉnh (`Bàn mổ`, `Toàn thân`): thân người phủ khăn mổ, cổ nối uốn động khớp màu da đầu, kẹp sọ Mayfield 3 đinh (1 đinh đơn + 2 đinh rocker xoay), mặt bàn nghiêng quanh trục nâng trong khi chân đế và sàn phòng mổ luôn nằm phẳng.
 
 ---
 

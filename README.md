@@ -33,7 +33,9 @@ Available as a collapsible floating menu (`340 px`, toggle with `N`) or a standa
   - **Tracts + tumor**: All bundles with live-computed nearest-tract distance captions (min and P5 in mm).
   - Saves PNG snapshots and 360° H.264 turntable MP4 videos (requires `ffmpeg`).
 - **3D Surgery (`surgery_3d.py`)**:
-  - Four carvable layers (Scalp, Skull, Cortex, White matter), step-wise layer opening slider (0 to 4), left-mouse carving pen (`3 / 5 / 8 / 12 mm`) with undo/clear, and surgical head positioning (`Supine`, `Prone`, `Left/Right lateral`, `Sitting` with turn/flex/tilt angles) with an operating table, draped body, flexible neck, Mayfield head clamp (`OR table`), and full-body 3/4 view (`Full body`).
+  - Four carvable layers (Scalp, Skull, Cortex, White matter), step-wise layer opening slider (0 to 4), and left-mouse carving pen (`3 / 5 / 8 / 12 mm`) with undo/clear.
+  - Neurosurgical positioning (`Supine`, `Prone`, `Left/Right lateral`, `Sitting` with turn/flex/tilt angles and `0–30°` head-of-bed elevation), 8 classic approach presets (Right/Left Pterional, Supraorbital, Interhemispheric/Parasagittal, Right/Left Retrosigmoid Park-bench, Midline Suboccipital Prone, Posterior Fossa Sitting), and a one-click **`Suggest pose`** starting point (turns the tumor-to-skin axis towards vertical within safe neck limits; suits convexity tumors, while pterional or gravity-assisted interhemispheric positioning still needs manual adjustment).
+  - Full operating-room stage (`OR table`, `Full body`): draped torso and limbs, flexible skin-matched neck, 3-pin Mayfield skull clamp (single torque pin + dual-pin swivel rocker), tilting tabletop on a level hydraulic pedestal, and OR floor platform.
 
 ---
 

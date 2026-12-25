@@ -1821,14 +1821,14 @@ def build_views_and_dock():
         surg_state["interactor"] = interactor
         return True
 
-    def apply_surgical_pose(position, turn_deg, flex_deg, tilt_deg):
-        """Update table/body pose and set camera (surgeon close-up or full-body overview)."""
+    def apply_surgical_pose(position, turn_deg, flex_deg, tilt_deg, bed_deg=0.0):
+        """Update table/body pose, bed elevation and set camera (close-up or full-body overview)."""
         v, ren = _get_3d_view_and_renderer()
         if v is None or ren is None or surgery is None:
             return ""
         stage = surg_state["stage"]
         if stage is not None:
-            stage.set_pose(position, turn_deg, flex_deg, tilt_deg)
+            stage.set_pose(position, turn_deg, flex_deg, tilt_deg, bed_deg)
         cam = ren.GetActiveCamera()
         cut = surg_state["cut"]
         if surg_state["full_body"] and stage is not None and surg_state["stage_on"]:
@@ -1843,6 +1843,7 @@ def build_views_and_dock():
                 turn_deg=turn_deg,
                 flex_deg=flex_deg,
                 tilt_deg=tilt_deg,
+                bed_deg=bed_deg,
             )
         else:
             focal = cut.target if cut is not None and cut.target is not None else np.array([cx, cy, cz], dtype=float)
@@ -1851,13 +1852,15 @@ def build_views_and_dock():
                 distance = surgery.fit_distance(cut.ordered()[0].points[::50], focal, cam.GetViewAngle())
             else:
                 distance = min(700.0, max(280.0, cam.GetDistance()))
-            pos, up, _ceiling = surgery.surgical_camera(position, focal, distance, turn_deg, flex_deg, tilt_deg)
+            pos, up, _ceiling = surgery.surgical_camera(
+                position, focal, distance, turn_deg, flex_deg, tilt_deg, bed_deg=bed_deg
+            )
         cam.SetFocalPoint(*[float(c) for c in focal])
         cam.SetPosition(*[float(c) for c in pos])
         cam.SetViewUp(*[float(c) for c in up])
         ren.ResetCameraClippingRange()
         v.forceRender()
-        return surgery.pose_label(position, turn_deg, flex_deg, tilt_deg)
+        return surgery.pose_label(position, turn_deg, flex_deg, tilt_deg, bed_deg)
 
     # Compute SegmentStatistics cleanly across BOTH nodes (temporarily ensure visibility for stats)
     import SegmentStatistics
@@ -2174,7 +2177,7 @@ def build_views_and_dock():
                     row = qt.QHBoxLayout()
                     row.setSpacing(4)
                     name = qt.QLabel(label)
-                    name.setFixedWidth(64)
+                    name.setFixedWidth(74)
                     row.addWidget(name)
                     slider = qt.QSlider(qt.Qt.Horizontal)
                     slider.setRange(lo, hi)
@@ -2208,12 +2211,29 @@ def build_views_and_dock():
                 self.btn_full_body.setEnabled(surg_ok)
                 self.btn_full_body.toggled.connect(self._on_full_body_toggled)
                 r_stage.addWidget(self.btn_full_body)
+                self.btn_auto_pose = qt.QPushButton("Gợi ý tư thế")
+                self.btn_auto_pose.setEnabled(surg_ok)
+                self.btn_auto_pose.clicked.connect(self._on_auto_pose_clicked)
+                r_stage.addWidget(self.btn_auto_pose)
                 l_surg.addLayout(r_stage)
+
+                r_app = qt.QHBoxLayout()
+                r_app.setSpacing(4)
+                lbl_app = qt.QLabel("Đường mổ:")
+                lbl_app.setFixedWidth(74)
+                r_app.addWidget(lbl_app)
+                self.cmb_approach = qt.QComboBox()
+                for _akey, albl, *_rest in (surgery.APPROACH_PRESETS if surg_ok else ()):
+                    self.cmb_approach.addItem(albl)
+                self.cmb_approach.setEnabled(surg_ok)
+                self.cmb_approach.currentIndexChanged.connect(self._on_approach_selected)
+                r_app.addWidget(self.cmb_approach, 1)
+                l_surg.addLayout(r_app)
 
                 r_pos = qt.QHBoxLayout()
                 r_pos.setSpacing(4)
                 lbl_pos = qt.QLabel("Tư thế:")
-                lbl_pos.setFixedWidth(64)
+                lbl_pos.setFixedWidth(74)
                 r_pos.addWidget(lbl_pos)
                 self.cmb_position = qt.QComboBox()
                 for _key, pos_label, _ceiling, _surgeon in (surgery.SURGICAL_POSITIONS if surg_ok else ()):
@@ -2225,6 +2245,7 @@ def build_views_and_dock():
                 self.sl_turn, self.lbl_turn = _slider_row("Xoay đầu:", -90, 90, 0, self._on_pose_changed)
                 self.sl_flex, self.lbl_flex = _slider_row("Cúi/ngửa:", -40, 40, 0, self._on_pose_changed)
                 self.sl_tilt, self.lbl_tilt = _slider_row("Nghiêng:", -40, 40, 0, self._on_pose_changed)
+                self.sl_bed, self.lbl_bed = _slider_row("Nâng bàn:", 0, 30, 0, self._on_pose_changed)
                 self._pose_labels()
 
                 self.lbl_surg = qt.QLabel("")
@@ -2892,6 +2913,9 @@ def build_views_and_dock():
                         self._sync_open_slider()
                         self._surg_status("Các lớp: {layers}.", layers=_t_val(look_state["surgery_message"]))
                         self._on_pose_changed()  # camera of the chosen operating position
+                        qt.QTimer.singleShot(40, lambda: self._scroll.ensureWidgetVisible(
+                            self.lbl_surg if self.lbl_surg.isVisible() else self.sl_bed, 0, 12
+                        ))
                     else:
                         self._surg_status(look_state.get("surgery_message") or "Không dựng được các lớp.", error=True)
                 else:
@@ -3546,7 +3570,13 @@ def build_views_and_dock():
                 _set_text(self.lbl_surg, text, *args, **kwargs)
                 self.lbl_surg.setStyleSheet("QLabel { color: #ff8a80; }" if error else "")
                 self.lbl_surg.setVisible(bool(text))
-                qt.QTimer.singleShot(0, lambda: self._reposition_overlays(force=True))
+
+                def _after():
+                    self._reposition_overlays(force=True)
+                    if self.lbl_surg.isVisible():
+                        self._scroll.ensureWidgetVisible(self.lbl_surg, 0, 12)
+
+                qt.QTimer.singleShot(0, _after)
 
             def _enter_surgery(self):
                 """Switch to "Cảnh mổ" (building the layers the first time). True when they are shown."""
@@ -3567,13 +3597,33 @@ def build_views_and_dock():
             def _pose_args(self):
                 keys = surgery.POSITION_KEYS if surgery is not None else ("supine",)
                 position = keys[max(0, min(len(keys) - 1, self.cmb_position.currentIndex))]
-                return position, float(self.sl_turn.value), float(self.sl_flex.value), float(self.sl_tilt.value)
+                bed = 0.0 if position == "sitting" else float(self.sl_bed.value)
+                return position, float(self.sl_turn.value), float(self.sl_flex.value), float(self.sl_tilt.value), bed
 
             def _pose_labels(self):
-                turn, flex, tilt = self.sl_turn.value, self.sl_flex.value, self.sl_tilt.value
+                turn, flex, tilt, bed = self.sl_turn.value, self.sl_flex.value, self.sl_tilt.value, self.sl_bed.value
+                keys = surgery.POSITION_KEYS if surgery is not None else ("supine",)
+                position = keys[max(0, min(len(keys) - 1, self.cmb_position.currentIndex))]
+                is_sitting = position == "sitting"
+                self.sl_bed.setEnabled(surgery is not None and not is_sitting)
                 _set_text(self.lbl_turn, "Thẳng" if turn == 0 else f"{'Trái' if turn > 0 else 'Phải'} {abs(turn)}°")
                 _set_text(self.lbl_flex, "Thẳng" if flex == 0 else f"{'Cúi' if flex > 0 else 'Ngửa'} {abs(flex)}°")
                 _set_text(self.lbl_tilt, "Thẳng" if tilt == 0 else f"{'Trái' if tilt > 0 else 'Phải'} {abs(tilt)}°")
+                _set_text(self.lbl_bed, "Phẳng" if (bed == 0 or is_sitting) else f"+{bed}°")
+
+            def _set_pose_controls(self, position, turn_deg, flex_deg, tilt_deg, bed_deg):
+                if surgery is None or position not in surgery.POSITION_KEYS:
+                    return
+                for w in (self.cmb_position, self.sl_turn, self.sl_flex, self.sl_tilt, self.sl_bed):
+                    w.blockSignals(True)
+                self.cmb_position.setCurrentIndex(surgery.POSITION_KEYS.index(position))
+                self.sl_turn.setValue(int(round(turn_deg)))
+                self.sl_flex.setValue(int(round(flex_deg)))
+                self.sl_tilt.setValue(int(round(tilt_deg)))
+                self.sl_bed.setValue(0 if position == "sitting" else int(round(bed_deg)))
+                for w in (self.cmb_position, self.sl_turn, self.sl_flex, self.sl_tilt, self.sl_bed):
+                    w.blockSignals(False)
+                self._pose_labels()
 
             def _surgery_caption(self):
                 if self.current_preset != "MoLop" or surgery is None:
@@ -3590,8 +3640,51 @@ def build_views_and_dock():
                 self._pose_labels()
                 if self._recording or surgery is None:
                     return
+                if not getattr(self, "_applying_approach", False) and self.cmb_approach.currentIndex != 0:
+                    self.cmb_approach.blockSignals(True)
+                    self.cmb_approach.setCurrentIndex(0)
+                    self.cmb_approach.blockSignals(False)
                 apply_surgical_pose(*self._pose_args())
                 self._surgery_caption()
+
+            def _on_approach_selected(self, idx):
+                if self._recording or surgery is None or idx <= 0 or idx >= len(surgery.APPROACH_PRESETS):
+                    return
+                _key, _lbl, pos_key, turn_d, flex_d, tilt_d, bed_d = surgery.APPROACH_PRESETS[idx]
+                if not self._enter_surgery():
+                    return
+                self._applying_approach = True
+                try:
+                    self._set_pose_controls(pos_key, turn_d, flex_d, tilt_d, bed_d)
+                    apply_surgical_pose(*self._pose_args())
+                    self._surgery_caption()
+                finally:
+                    self._applying_approach = False
+
+            def _on_auto_pose_clicked(self):
+                if self._recording or surgery is None:
+                    return
+                if not self._enter_surgery():
+                    return
+                cut = surg_state["cut"]
+                stage = surg_state["stage"]
+                if cut is None or cut.entry is None or cut.target is None:
+                    self._surg_status("Chưa có vị trí u để căn tư thế.", error=True)
+                    return
+                bed = max(15, int(self.sl_bed.value))
+                head_c = stage.frame["center"] if stage is not None else None
+                rec = surgery.suggest_pose_for_target(cut.entry, cut.target, head_center=head_c, bed_deg=bed)
+                self.cmb_approach.blockSignals(True)
+                self.cmb_approach.setCurrentIndex(0)
+                self.cmb_approach.blockSignals(False)
+                self._set_pose_controls(
+                    rec["position"], rec["turn_deg"], rec["flex_deg"], rec["tilt_deg"], rec["bed_deg"]
+                )
+                apply_surgical_pose(*self._pose_args())
+                self._surgery_caption()
+                self._surg_status(
+                    "Gợi ý tư thế: đường từ u ra da lệch trục đứng {deg}°. Hợp với u vòm sọ; đường mổ khác chỉnh tay.",
+                    deg=f"{rec['zenith_angle_deg']:.1f}")
 
             def _on_table_toggled(self, on):
                 if self._recording or surgery is None:

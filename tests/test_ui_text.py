@@ -179,6 +179,16 @@ class DynamicDataPreservationTests(unittest.TestCase):
 
     def test_composed_surgical_and_ai_messages(self):
         self.assertEqual(
+            ui_text.tr("Nằm ngửa · nâng bàn 15° · xoay trái 30° · cúi 10°", "en"),
+            "Supine · bed up 15° · turned left 30° · chin down 10°",
+        )
+        self.assertEqual(
+            ui_text.tr_fmt("Gợi ý tư thế: đường từ u ra da lệch trục đứng {deg}°. "
+                           "Hợp với u vòm sọ; đường mổ khác chỉnh tay.", deg="4.2", lang="en"),
+            "Suggested pose: tumor-to-skin axis 4.2° from vertical. Suits convexity tumors; "
+            "adjust by hand for other approaches.",
+        )
+        self.assertEqual(
             ui_text.tr("Nằm ngửa · xoay trái 30° · cúi 10°", "en"),
             "Supine · turned left 30° · chin down 10°",
         )
