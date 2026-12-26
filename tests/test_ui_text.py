@@ -207,6 +207,15 @@ class DynamicDataPreservationTests(unittest.TestCase):
             en = ui_text.tr(lbl, "en")
             self.assertFalse(ui_text.has_vietnamese(en), f"Untranslated tract/structure: {lbl!r} -> {en!r}")
 
+    def test_open_skull_look_strings_translate_to_english(self):
+        self.assertEqual(ui_text.tr("Mở vòm sọ", "en"), "Open skull")
+        msg = ui_text.tr_fmt(
+            "Mở vòm sọ tại Z = {z} mm (kéo thanh Z ở Ánh sáng & Góc nhìn để nâng/hạ).",
+            z="+18.5",
+            lang="en",
+        )
+        self.assertFalse(ui_text.has_vietnamese(msg), msg)
+
     def test_composed_surgical_and_ai_messages(self):
         self.assertEqual(
             ui_text.tr("Nằm ngửa · nâng bàn 15° · xoay trái 30° · cúi 10°", "en"),

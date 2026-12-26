@@ -298,6 +298,7 @@ EN = {
     "Đầu kính": "Glass head",
     "Não thật": "Real brain",
     "Bó sợi + u": "Tracts + tumor",
+    "Mở vòm sọ": "Open skull",
     "Kính": "Glass",
     "Cắt dọc": "Midline cut",
     "Đảo": "Flip",
@@ -428,6 +429,10 @@ EN = {
     "Không dựng được bề mặt vỏ não từ T1.": "Could not build the cortex surface from the T1.",
     'Ca chưa có da đầu, xương sọ hay vỏ não 3D: dựng "Mạch máu, vỏ não, sọ" trước.':
         'The case has no 3D scalp, skull or cortex: build "Vessels, cortex, skull" first.',
+    'Chưa có xương sọ 3D: dựng "Mạch máu, vỏ não, sọ" trước.':
+        'No 3D skull yet: build "Vessels, cortex, skull" first.',
+    "Mở vòm sọ tại Z = {z} mm (kéo thanh Z ở Ánh sáng & Góc nhìn để nâng/hạ).":
+        "Skull opened at Z = {z} mm (drag the Z slider under Lighting & View to adjust).",
     'Chưa có mặt nạ não: chạy AI tách u (tự tách sọ) hoặc dựng "Mạch máu, vỏ não, sọ".':
         'No brain mask: run AI tumor (it skull-strips) or build "Vessels, cortex, skull".',
     "Không thấy 03_surgical_planning_suite.py": "03_surgical_planning_suite.py not found",

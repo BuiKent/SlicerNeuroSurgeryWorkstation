@@ -702,3 +702,85 @@ def _remove_quietly(path):
             os.remove(path)
     except OSError:
         pass
+
+
+# --------------------------------------------------------------------------- open skull look
+OPEN_SKULL_RGB = (0.86, 0.86, 0.88)
+OPEN_SKULL_TUMOR_RGB = (0.58, 0.22, 0.90)
+
+
+def default_skull_cut_z(bounds, tumor_z=None):
+    """Default axial cut height (RAS Z, mm) opening the cranial vault above the skull base."""
+    z0, z1 = float(bounds[4]), float(bounds[5])
+    span = max(1.0, z1 - z0)
+    z_cut = z0 + 0.56 * span
+    if tumor_z is not None:
+        z_cut = max(z_cut, float(tumor_z) + 6.0)
+    return float(min(z1 - 0.16 * span, max(z0 + 0.35 * span, z_cut)))
+
+
+def capped_skull_cut(polydata, z_mm, keep_below=True):
+    """Clip a closed skull mesh at axial height z_mm with a solid flat bone rim and crisp cut edge."""
+    import vtk
+    plane = vtk.vtkPlane()
+    plane.SetOrigin(0.0, 0.0, float(z_mm))
+    plane.SetNormal(0.0, 0.0, -1.0 if keep_below else 1.0)
+    planes = vtk.vtkPlaneCollection()
+    planes.AddItem(plane)
+    clip = vtk.vtkClipClosedSurface()
+    clip.SetInputData(polydata)
+    clip.SetClippingPlanes(planes)
+    clip.GenerateFacesOn()
+    clip.TriangulationErrorDisplayOff()
+    clip.Update()
+    normals = vtk.vtkPolyDataNormals()
+    normals.SetInputData(clip.GetOutput())
+    normals.SetFeatureAngle(55.0)
+    normals.SplittingOn()
+    normals.ComputePointNormalsOn()
+    normals.ConsistencyOn()
+    normals.Update()
+    out = vtk.vtkPolyData()
+    out.DeepCopy(normals.GetOutput())
+    return out
+
+
+def make_open_skull_actor(polydata, z_mm, keep_below=True, rgb=OPEN_SKULL_RGB):
+    """Opaque porcelain-grey skull actor cut at z_mm with a solid capped wall; not pickable."""
+    import vtk
+    cut = capped_skull_cut(polydata, z_mm, keep_below=keep_below)
+    mapper = vtk.vtkPolyDataMapper()
+    mapper.SetInputData(cut)
+    mapper.ScalarVisibilityOff()
+    actor = vtk.vtkActor()
+    actor.SetMapper(mapper)
+    prop = actor.GetProperty()
+    prop.SetColor(*[float(c) for c in rgb])
+    prop.SetAmbient(0.18)
+    prop.SetDiffuse(0.82)
+    prop.SetSpecular(0.26)
+    prop.SetSpecularPower(26.0)
+    prop.BackfaceCullingOff()
+    actor.PickableOff()
+    return actor
+
+
+def open_skull_camera(bounds, side_sign=1.0):
+    """(position, focal_point, view_up) looking ~46 deg down into the opened cranial base."""
+    import numpy as np
+    cx = 0.5 * (float(bounds[0]) + float(bounds[1]))
+    cy = 0.5 * (float(bounds[2]) + float(bounds[3]))
+    cz = 0.5 * (float(bounds[4]) + float(bounds[5]))
+    rx = max(40.0, 0.5 * (float(bounds[1]) - float(bounds[0])))
+    ry = max(40.0, 0.5 * (float(bounds[3]) - float(bounds[2])))
+    rz = max(40.0, 0.5 * (float(bounds[5]) - float(bounds[4])))
+    radius = float(max(rx, ry, rz))
+    focal = np.array([cx, cy - 0.05 * ry, cz - 0.08 * rz], dtype=float)
+    s = 1.0 if float(side_sign) >= 0 else -1.0
+    direction = np.array([0.34 * s, 0.62, 0.71], dtype=float)
+    direction /= np.linalg.norm(direction)
+    pos = focal + direction * (radius * 3.35)
+    up = np.array([-0.14 * s, -0.58, 0.80], dtype=float)
+    up = up - (up @ direction) * direction
+    up /= np.linalg.norm(up)
+    return tuple(pos.tolist()), tuple(focal.tolist()), tuple(up.tolist())

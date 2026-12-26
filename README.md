@@ -55,6 +55,7 @@ Available as a collapsible floating menu (`340 px`, toggle with `N`) or a standa
   - **Glass head**: VTK Fresnel rim shader for translucent glowing scalp and cortex.
   - **Real brain**: FreeSurfer-style pial surface grown outward from white matter with sulcal-depth shading and midline sagittal cut.
   - **Tracts + tumor**: All bundles with live-computed nearest-tract distance captions (min and P5 in mm).
+  - **Open skull**: Sinovation-style solid-rimmed axial skull-base cut (`vtkClipClosedSurface` with live Z-height slider and `Flip`) revealing uncut DEC-colored motor and peritumoral DTI fiber bundles, red intracranial vessels, and a violet tumor against the opened cranial floor.
   - Saves PNG snapshots and 360° H.264 turntable MP4 videos (requires `ffmpeg`).
 - **3D Surgery (`surgery_3d.py`)**:
   - Four carvable layers (Scalp, Skull, Cortex, White matter), step-wise layer opening slider (0 to 4), and left-mouse carving pen (`3 / 5 / 8 / 12 mm`) with undo/clear.

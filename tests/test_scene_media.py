@@ -501,5 +501,65 @@ class PictureAndVideoTests(unittest.TestCase):
             sm.record_turntable(rw, ren, os.path.join(self.tmp, "x.mp4"), None)
 
 
+@unittest.skipUnless(vtk is not None, "VTK not installed")
+class OpenSkullTests(unittest.TestCase):
+    @staticmethod
+    def _hollow_skull_shell(r_outer=80.0, r_inner=70.0):
+        outer = vtk.vtkSphereSource()
+        outer.SetRadius(r_outer)
+        outer.SetThetaResolution(64)
+        outer.SetPhiResolution(64)
+        outer.Update()
+        inner = vtk.vtkSphereSource()
+        inner.SetRadius(r_inner)
+        inner.SetThetaResolution(64)
+        inner.SetPhiResolution(64)
+        inner.Update()
+        rev = vtk.vtkReverseSense()
+        rev.SetInputData(inner.GetOutput())
+        rev.ReverseCellsOn()
+        rev.ReverseNormalsOn()
+        rev.Update()
+        app = vtk.vtkAppendPolyData()
+        app.AddInputData(outer.GetOutput())
+        app.AddInputData(rev.GetOutput())
+        app.Update()
+        return app.GetOutput()
+
+    def test_capped_skull_cut_fills_solid_rim_between_inner_and_outer_tables(self):
+        shell = self._hollow_skull_shell(80.0, 70.0)
+        z_cut = 0.0  # Equatorial cut: rim spans radius 70..80 mm, open floor sits below inside r < 70.
+        actor = sm.make_open_skull_actor(shell, z_cut, keep_below=True)
+        self.assertEqual(actor.GetPickable(), 0)
+        cut_poly = actor.GetMapper().GetInput()
+        bounds = cut_poly.GetBounds()
+        self.assertAlmostEqual(bounds[5], z_cut, delta=0.5)
+
+        # Look straight down (-Z) with orthographic projection: a hollow clip leaves a dark gap
+        # inside the 70..80 mm diploic ring where backface/gap exposes the dark background,
+        # whereas a capped cut renders a continuous bright flat bone ring at z = 0.
+        # Test specifically by slicing/probing vertices on the z = z_cut cap plane:
+        pts = vtk_to_numpy(cut_poly.GetPoints().GetData())
+        on_cap = pts[abs(pts[:, 2] - z_cut) < 1e-3]
+        self.assertGreater(len(on_cap), 40)
+        # Furthermore, check face normals on the cap: a capped surface has upward (+Z) cap polygons!
+        normals_f = vtk.vtkPolyDataNormals()
+        normals_f.SetInputData(cut_poly)
+        normals_f.ComputeCellNormalsOn()
+        normals_f.ComputePointNormalsOff()
+        normals_f.Update()
+        cell_n = vtk_to_numpy(normals_f.GetOutput().GetCellData().GetNormals())
+        upward_cap_cells = int((cell_n[:, 2] > 0.98).sum())
+        self.assertGreater(upward_cap_cells, 30, "Cut skull rim lacks flat upward-facing cap polygons")
+
+    def test_default_cut_height_and_camera_geometry(self):
+        bounds = (-75.0, 75.0, -90.0, 90.0, -60.0, 80.0)
+        z_cut = sm.default_skull_cut_z(bounds, tumor_z=-10.0)
+        self.assertTrue(-10.0 < z_cut < 65.0)
+        pos, focal, up = sm.open_skull_camera(bounds, side_sign=1.0)
+        self.assertGreater(pos[2], focal[2] + 100.0)
+        self.assertGreater(pos[1], focal[1] + 80.0)
+
+
 if __name__ == "__main__":
     unittest.main()

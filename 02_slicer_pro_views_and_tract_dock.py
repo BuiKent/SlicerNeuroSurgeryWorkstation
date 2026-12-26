@@ -1035,6 +1035,20 @@ def build_views_and_dock():
             "probes": False, "contacts": False, "corridor": False,
             "clip": False, "slice3d": (False, False, False), "tracts": True, "tracts_all": True, "camera": "lateral",
         },
+        # Sinovation-style cranial vault cut: solid capped bone rim opening the skull base,
+        # intact uncut DTI fiber bundles rising out of the vault, arteries in red, tumor in violet.
+        "MoVomSo": {
+            "seg1": {
+                "U ngấm thuốc (T1+C)": (True, 1.0), "U không ngấm thuốc (T1-/FLAIR+)": (True, 1.0),
+                "Xuất huyết trong u": (True, 1.0), "Lõi hoại tử": (True, 0.95),
+                "Phù não quanh u (FLAIR)": (False, 0.0), "Hệ thống não thất": (False, 0.85),
+                "Động mạch (TOF-MRA)": (True, 1.0), "Tĩnh mạch / Mạch ngấm (T1+C)": (True, 0.95), "Mạch máu nội sọ": (True, 1.0),
+                "Vùng cắt rộng quanh u (+8mm)": (False, 0.30),
+            },
+            "gyri": (False, 0.0), "skull": (False, 0.0), "flap": (False, 0.0), "scalp": (False, 0.0),
+            "probes": False, "contacts": False, "corridor": False,
+            "clip": False, "slice3d": (False, False, False), "tracts": True, "tracts_focus": True, "camera": "sup_steep",
+        },
         # "Mổ 3D": scalp, skull, cortex and white matter are the cut layers of surgery_3d, so
         # node 2's own copies stay hidden; what the opening reaches is drawn underneath.
         "MoLop": {
@@ -1050,11 +1064,21 @@ def build_views_and_dock():
         },
     }
 
-    LOOK_ORDER = [("DauKinh", "Đầu kính"), ("NaoThat", "Não thật"), ("BoSoiU", "Bó sợi + u")]
+    scene_media = _load_scene_media()
+    surgery = _load_surgery_3d()
+    ui_text = _load_ui_text()
+
+    LOOK_ORDER = [
+        ("DauKinh", "Đầu kính"),
+        ("NaoThat", "Não thật"),
+        ("BoSoiU", "Bó sợi + u"),
+        ("MoVomSo", "Mở vòm sọ"),
+    ]
     DEFAULT_BG = ((0.047, 0.075, 0.094), (0.070, 0.106, 0.130))
     # (ambient, diffuse, specular, specular power) of a segmentation display node.
     DEFAULT_MATERIAL = (0.16, 0.84, 0.30, 24.0)
     TUMOUR_RED = (0.95, 0.12, 0.12)
+    TUMOUR_VIOLET = scene_media.OPEN_SKULL_TUMOR_RGB if scene_media is not None else (0.58, 0.22, 0.90)
     LOOK_CFG = {
         "DauKinh": {
             "bg": ((0.0, 0.02, 0.07), (0.02, 0.09, 0.24)), "ssao": False, "glass": True,
@@ -1076,6 +1100,16 @@ def build_views_and_dock():
             # The corpus callosum is thick enough to hide every other bundle behind it.
             "bundle_opacity": {"CC": 0.30},
         },
+        "MoVomSo": {
+            "bg": ((0.02, 0.03, 0.04), (0.04, 0.06, 0.08)), "ssao": True, "glass": False,
+            "open_skull": True, "fiber_color": "dec",
+            "colors1": {
+                "U ngấm thuốc (T1+C)": TUMOUR_VIOLET, "U không ngấm thuốc (T1-/FLAIR+)": TUMOUR_VIOLET,
+                "Xuất huyết trong u": (0.72, 0.20, 0.78), "Lõi hoại tử": (0.50, 0.18, 0.80),
+                "Động mạch (TOF-MRA)": (0.94, 0.12, 0.12), "Mạch máu nội sọ": (0.94, 0.12, 0.12),
+                "Tĩnh mạch / Mạch ngấm (T1+C)": (0.88, 0.16, 0.28),
+            },
+        },
         "MoLop": {
             "bg": DEFAULT_BG, "ssao": True, "glass": False, "surgery": True, "caption": "surgery",
             "colors1": {"U ngấm thuốc (T1+C)": TUMOUR_RED, "U không ngấm thuốc (T1-/FLAIR+)": TUMOUR_RED},
@@ -1090,9 +1124,6 @@ def build_views_and_dock():
         "key": None, "bg": DEFAULT_BG, "material2": DEFAULT_MATERIAL,
         "overrides": [], "glass": [], "caption": None, "bundle_opacity": {},
     }
-    scene_media = _load_scene_media()
-    surgery = _load_surgery_3d()
-    ui_text = _load_ui_text()
 
     # "Dựng từng phần": (key, label, button text, already in the scene).
     BUILD_PARTS = [
@@ -1206,9 +1237,38 @@ def build_views_and_dock():
             ld.SetVisibility(bool(on))
             ld.SetVisibility2D(bool(on and slice_2d_on))
 
-    def apply_tracts_visibility(tracts_on, slice_2d_on=True, include_cc=False):
+    def _focused_bundle_ids():
+        """Bilateral motor CST plus the 2 non-CC bundles nearest the tumor for an uncluttered skull-base view."""
+        non_cc = [b for b in ordered_bids if b != "CC"]
+        if len(non_cc) <= 4:
+            return set(non_cc)
+        chosen = [b for b in ("CST_L", "CST_R") if b in bundle_nodes]
+        ranked = []
+        for rec in ((tract_report or {}).get("bundles") or []):
+            bid = rec.get("id")
+            if bid and bid != "CC" and bid in bundle_nodes:
+                d = rec.get("min_dist_tumor_mm", rec.get("min_dist_enh_mm", 999.0))
+                ranked.append((float(999.0 if d is None else d), bid))
+        ranked.sort(key=lambda item: item[0])
+        for _d, bid in ranked:
+            if bid not in chosen:
+                chosen.append(bid)
+            if len(chosen) >= 4:
+                break
+        for bid in non_cc:
+            if len(chosen) >= 4:
+                break
+            if bid not in chosen:
+                chosen.append(bid)
+        return set(chosen)
+
+    def apply_tracts_visibility(tracts_on, slice_2d_on=True, include_cc=False, focus_only=False):
+        keep = _focused_bundle_ids() if (tracts_on and focus_only) else None
         for bid, fb in bundle_nodes.items():
-            vis_this = bool(tracts_on) and (include_cc or bid != "CC")
+            if keep is not None:
+                vis_this = bid in keep
+            else:
+                vis_this = bool(tracts_on) and (include_cc or bid != "CC")
             set_bundle_visibility(fb, vis_this, slice_2d_on=slice_2d_on)
 
     def apply_color_mode(mode_key):
@@ -1294,7 +1354,12 @@ def build_views_and_dock():
                 sn_r.SetSliceOffset(float(cfg["red_offset"]))
         set_slice_3d_visibility(*cfg["slice3d"])
         apply_clip_states(red_on=bool(cfg["clip"]), green_on=False, yellow_on=False)
-        apply_tracts_visibility(cfg["tracts"], slice_2d_on=True, include_cc=bool(cfg.get("tracts_all")))
+        apply_tracts_visibility(
+            cfg["tracts"],
+            slice_2d_on=True,
+            include_cc=bool(cfg.get("tracts_all")),
+            focus_only=bool(cfg.get("tracts_focus")),
+        )
         set_camera_preset(cfg["camera"])
 
     def _segment_world_polydata(seg_node, sid):
@@ -1451,6 +1516,81 @@ def build_views_and_dock():
         if v is not None:
             v.forceRender()
 
+    def _full_skull_world_polydata():
+        """Intact world-RAS skull mesh (re-joining any virtual craniotomy bone flap) for Open Skull."""
+        if look_state.get("full_skull_poly") is not None:
+            return look_state["full_skull_poly"]
+        sk_id = seg2.GetSegmentIdBySegmentName("Xương sọ (CT)") or seg2.GetSegmentIdBySegmentName("Xương sọ (MRI)") or skull_id
+        sk_poly = _segment_world_polydata(segNode2, sk_id)
+        if sk_poly is None:
+            return None
+        fl_id = seg2.GetSegmentIdBySegmentName("Nắp sọ mở (Craniotomy)")
+        fl_poly = _segment_world_polydata(segNode2, fl_id) if fl_id else None
+        if fl_poly is not None and fl_poly.GetNumberOfPoints() > 0:
+            app = vtk.vtkAppendPolyData()
+            app.AddInputData(sk_poly)
+            app.AddInputData(fl_poly)
+            app.Update()
+            clean = vtk.vtkCleanPolyData()
+            clean.SetInputData(app.GetOutput())
+            clean.Update()
+            merged = vtk.vtkPolyData()
+            merged.DeepCopy(clean.GetOutput())
+            sk_poly = merged
+        look_state["full_skull_poly"] = sk_poly
+        return sk_poly
+
+    def update_open_skull_cut(z_mm, keep_below=True):
+        """Re-cut the solid capped skull actor when the Z slider or Flip changes."""
+        actor = look_state.get("open_skull_actor")
+        poly = look_state.get("full_skull_poly")
+        if actor is None or poly is None or scene_media is None:
+            return False
+        cut = scene_media.capped_skull_cut(poly, float(z_mm), keep_below=bool(keep_below))
+        actor.GetMapper().SetInputData(cut)
+        look_state["open_skull_z"] = float(z_mm)
+        look_state["open_skull_below"] = bool(keep_below)
+        v, _ren = _get_3d_view_and_renderer()
+        if v is not None:
+            v.forceRender()
+        return True
+
+    def set_open_skull(on):
+        """Show (building once) or hide the solid-rimmed axial skull-base bowl."""
+        v, ren = _get_3d_view_and_renderer()
+        if not on or ren is None or scene_media is None:
+            old = look_state.get("open_skull_actor")
+            if old is not None and ren is not None:
+                ren.RemoveActor(old)
+            look_state["open_skull_actor"] = None
+            if v is not None:
+                v.forceRender()
+            return False, ""
+        poly = _full_skull_world_polydata()
+        if poly is None:
+            return False, 'Chưa có xương sọ 3D: dựng "Mạch máu, vỏ não, sọ" trước.'
+        bounds = poly.GetBounds()
+        z_cut = look_state.get("open_skull_z")
+        if z_cut is None:
+            z_cut = scene_media.default_skull_cut_z(bounds, tumor_z=cz)
+        keep_below = bool(look_state.get("open_skull_below", True))
+        old = look_state.get("open_skull_actor")
+        if old is not None:
+            ren.RemoveActor(old)
+        actor = scene_media.make_open_skull_actor(poly, z_cut, keep_below=keep_below)
+        ren.AddActor(actor)
+        look_state["open_skull_actor"] = actor
+        look_state["open_skull_z"] = float(z_cut)
+        look_state["open_skull_below"] = keep_below
+        pos, focal, up = scene_media.open_skull_camera(bounds, side_sign=side_sign)
+        cam = ren.GetActiveCamera()
+        cam.SetFocalPoint(*focal)
+        cam.SetPosition(*pos)
+        cam.SetViewUp(*up)
+        ren.ResetCameraClippingRange()
+        v.forceRender()
+        return True, f"{z_cut:+.1f}"
+
     def apply_look(key):
         """Background, materials, colours, glass and caption of a picture look; None resets them."""
         cfg = LOOK_CFG.get(key) or {}
@@ -1479,6 +1619,9 @@ def build_views_and_dock():
                 ren.ResetCameraClippingRange()
         look_state["cortex_shown"] = shown
         look_state["cortex_message"] = message
+        open_shown, open_z = set_open_skull(bool(cfg.get("open_skull")))
+        look_state["open_skull_shown"] = open_shown
+        look_state["open_skull_message"] = open_z
         # "Mổ 3D" layers; the panel writes its caption (operating position, layers opened).
         surg_shown, surg_message = set_surgery_layers(bool(cfg.get("surgery")))
         look_state["surgery_shown"] = surg_shown
@@ -2078,13 +2221,18 @@ def build_views_and_dock():
 
         def get_axial_bounds():
             sw_r = lm.sliceWidget("Red")
-            if not sw_r:
-                return -80.0, 80.0, 1.0
-            sl = sw_r.sliceLogic()
             b = [0.0] * 6
-            sl.GetLowestVolumeSliceBounds(b)
-            sp = sl.GetLowestVolumeSliceSpacing()
-            step = float(sp[2]) if sp[2] > 0 else 1.0
+            step = 1.0
+            if sw_r:
+                sl = sw_r.sliceLogic()
+                sl.GetLowestVolumeSliceBounds(b)
+                sp = sl.GetLowestVolumeSliceSpacing()
+                if sp and sp[2] > 0:
+                    step = float(sp[2])
+            if b[5] <= b[4]:
+                segNode2.GetRASBounds(b)
+            if b[5] <= b[4]:
+                return -80.0, 80.0, step
             return float(b[4]), float(b[5]), step
 
         class Neuro3DFloatingPanel:
@@ -2230,13 +2378,13 @@ def build_views_and_dock():
                 l_media = qt.QVBoxLayout(sec_media)
                 l_media.setContentsMargins(2, 2, 2, 2)
                 l_media.setSpacing(4)
-                g_look = qt.QHBoxLayout()
+                g_look = qt.QGridLayout()
                 g_look.setSpacing(4)
-                for key, label in LOOK_ORDER:
+                for idx_l, (key, label) in enumerate(LOOK_ORDER):
                     btn = qt.QPushButton(label)
                     btn.setCheckable(True)
                     btn.clicked.connect(lambda *_a, k=key: self.select_preset(k))
-                    g_look.addWidget(btn)
+                    g_look.addWidget(btn, idx_l // 2, idx_l % 2)
                     self.preset_btns[key] = btn
                 l_media.addLayout(g_look)
 
@@ -3100,15 +3248,33 @@ def build_views_and_dock():
                     self.set_viewer_layout("3D")  # also refreshes lighting and background
                 else:
                     self._on_lighting_changed()
+                if look.get("open_skull") and look_state.get("open_skull_shown") and self.sn_red:
+                    self._syncing = True
+                    self.sn_red.SetSliceOffset(float(look_state.get("open_skull_z", cz)))
+                    self._syncing = False
                 self.sync_ui_state(key)
                 if look.get("real_cortex"):
                     if look_state.get("cortex_shown"):
                         self._media_status("Vỏ não dựng từ {source}.", source=_t_val(look_state["cortex_message"]))
                     else:
                         self._media_status("Vỏ não từ mặt nạ cũ. {note}", note=_t_val(look_state.get("cortex_message", "")))
+                elif look.get("open_skull"):
+                    if look_state.get("open_skull_shown"):
+                        z_val = float(look_state.get("open_skull_z", cz))
+                        if look.get("fiber_color") and bundle_nodes:
+                            self.select_color_mode(look["fiber_color"])
+                        self._media_status(
+                            "Mở vòm sọ tại Z = {z} mm (kéo thanh Z ở Ánh sáng & Góc nhìn để nâng/hạ).",
+                            z=f"{z_val:+.1f}",
+                        )
+                    else:
+                        self._media_status(
+                            look_state.get("open_skull_message") or 'Chưa có xương sọ 3D: dựng "Mạch máu, vỏ não, sọ" trước.',
+                            error=True,
+                        )
                 else:
-                    self._media_status("")  # the cortex note belongs to "Não thật" only
-                path_state["hidden_for_look"] = key in ("DauKinh", "NaoThat", "BoSoiU")
+                    self._media_status("")  # look notes belong only to Não thật / Mở vòm sọ
+                path_state["hidden_for_look"] = key in ("DauKinh", "NaoThat", "BoSoiU", "MoVomSo")
                 if look.get("surgery"):
                     if look_state.get("surgery_shown"):
                         self._sync_open_slider()
@@ -3194,8 +3360,9 @@ def build_views_and_dock():
                 for bid, b in self.bundle_btns.items():
                     fb = bundle_nodes.get(bid)
                     td = fb.GetTubeDisplayNode() if fb else None
+                    ld = fb.GetLineDisplayNode() if fb else None
                     b.blockSignals(True)
-                    b.setChecked(bool(td and td.GetVisibility()))
+                    b.setChecked(bool((td and td.GetVisibility()) or (ld and ld.GetVisibility())))
                     b.blockSignals(False)
 
                 tum_vis = any(disp1.GetSegmentVisibility3D(s) and disp1.GetSegmentVisibility(s) for s in sids_tumor)
@@ -3627,6 +3794,14 @@ def build_views_and_dock():
                 self.ax_slider.blockSignals(False)
                 self.lbl_z.setText(f"{off:+.1f}")
                 self._syncing = False
+                if self.current_preset == "MoVomSo" and look_state.get("open_skull_shown"):
+                    prev_z = look_state.get("open_skull_z")
+                    if prev_z is None or abs(off - float(prev_z)) > 1e-3:
+                        update_open_skull_cut(off, keep_below=look_state.get("open_skull_below", True))
+                    self._media_status(
+                        "Mở vòm sọ tại Z = {z} mm (kéo thanh Z ở Ánh sáng & Góc nhìn để nâng/hạ).",
+                        z=f"{off:+.1f}",
+                    )
 
             def _on_slider_changed(self, val):
                 if self._syncing or not self.sn_red:
@@ -4159,6 +4334,11 @@ def build_views_and_dock():
                 self._rebuild_later()
 
             def _flip_clip(self):
+                if self.current_preset == "MoVomSo" and look_state.get("open_skull_shown"):
+                    keep_below = not bool(look_state.get("open_skull_below", True))
+                    z_cur = float(self.sn_red.GetSliceOffset()) if self.sn_red else float(look_state.get("open_skull_z", cz))
+                    update_open_skull_cut(z_cur, keep_below=keep_below)
+                    return
                 self.clip_sign = (
                     clipNode.ClipPositiveSpace
                     if self.clip_sign == clipNode.ClipNegativeSpace
@@ -4178,6 +4358,7 @@ def build_views_and_dock():
                     # Glass and caption are plain VTK actors on the shared renderer: remove them.
                     set_glass_head(False)
                     set_real_cortex(False)
+                    set_open_skull(False)
                     surg_state["on_change"] = None  # this panel's widgets are about to go
                     path_state["on_change"] = None
                     remove_custom_path_actor()  # the line node itself stays in the scene

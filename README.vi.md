@@ -54,6 +54,7 @@ Chạy dưới dạng menu nổi thu gọn (`340 px`, phím `N` ẩn/hiện) ho�
   - `Đầu kính`: shader rim Fresnel làm da đầu và vỏ não trong suốt sáng viền.
   - `Não thật`: dựng bề mặt vỏ não từ chất trắng ra ngoài kiểu FreeSurfer, tô tối rãnh não theo độ sâu, hỗ trợ `Cắt dọc` qua đường giữa.
   - `Bó sợi + u`: hiển thị các bó sợi kèm chú thích khoảng cách gần u nhất tính trực tiếp trên cảnh hiện tại.
+  - `Mở vòm sọ`: cắt ngang vòm sọ tạo thành xương đặc phẳng (`vtkClipClosedSurface`, kéo thanh trượt `Z` để nâng/hạ trực tiếp, `Đảo` đổi nửa cắt), lộ rõ nền sọ, động mạch đỏ, khối u tím và các bó sợi vận động / quanh u màu `DEC` vươn nguyên vẹn lên khỏi mặt cắt.
   - Lưu ảnh PNG và video xoay 360° MP4 H.264 (cần `ffmpeg`).
 - **Mổ 3D (`surgery_3d.py`)**:
   - 4 lớp cắt được (`Da đầu`, `Xương sọ`, `Vỏ não`, `Chất trắng`), thanh `Mở lớp` 0 → 4 và `Bút gọt` (`3 / 5 / 8 / 12 mm`) bằng chuột trái có hoàn tác/xóa gọt.

@@ -2,7 +2,11 @@
 
 All notable changes to **3D Slicer Brain Tumor Surgery Workstation** are documented in this file.
 
-## [Unreleased]
+## [1.0.1] - 2026-12-26
+
+### Added
+- **Open Skull 3D Look (`Mở vòm sọ` / `Open skull`)**: one-click Sinovation-style axial cranial-vault cut in **Pictures & 3D Video** (`scene_media.capped_skull_cut`, `make_open_skull_actor`, `open_skull_camera`) using `vtkClipClosedSurface` for a solid capped bone rim, live Z-height slider adjustment and `Flip`, violet tumor contrast against red intracranial arteries, and uncut `DEC`-colored motor (`CST_L`/`CST_R`) + peritumoral DTI bundles rising out of the opened skull base.
+- **Extended CT Facial/Orbital Bone Depth**: `00_segment_tumor_vessels_skull.py` now preserves CT skull geometry (`>= 300 HU`) down to `MNI Z >= -105 mm` so orbital rims and upper facial landmarks remain visible in open-skull views.
 
 ### Changed
 - Repository renamed `SlicerNeuroSurgeryWorkstation` (ExtensionsIndex asks for Slicer + extension name; GitHub redirects the old URL) and `LICENSE` renamed `LICENSE.txt`.

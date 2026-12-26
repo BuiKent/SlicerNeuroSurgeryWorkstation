@@ -1132,7 +1132,9 @@ def run_segmentation():
     skull_label = "Xương sọ (CT)" if im_ct_reg is not None else "Xương sọ (MRI)"
     if im_ct_reg is not None:
         a_ct = sitk.GetArrayFromImage(im_ct_reg)
-        a_skull = (a_ct >= 300.0) & (~a_brain_env) & (mni_z >= -58.0)
+        # CT bone threshold cleanly separates facial/cranial bone from soft tissue, so keep down to
+        # MNI Z >= -105 mm (orbits, zygoma, maxilla) instead of truncating at -58 mm like MRI.
+        a_skull = (a_ct >= 300.0) & (~a_brain_env) & (mni_z >= -105.0)
     else:
         im_vault_band = sitk.BinaryDilate(im_be_20, [5, 5, 3])
         a_vault_band = (
