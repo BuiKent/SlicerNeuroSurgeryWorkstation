@@ -5,8 +5,9 @@ abstract: >-
   A bilingual (English / Vietnamese) neurosurgical planning workstation built on 3D Slicer:
   a 9-step brain tumor workflow (sequence roles, registration, AI tumor segmentation,
   RANO-style measurement, vessels, DTI tracts, surgical plan), a dedicated 3D surgical viewer
-  with layer-by-layer carving, operating positions, custom surgical corridors with clearance
-  to vessels and tracts, and turntable picture and video export. Research and education use only.
+  with layer-by-layer carving, operating positions, solid-rimmed open-skull axial vault views,
+  custom surgical corridors with clearance to vessels and tracts, and turntable picture and
+  video export. Research and education use only.
 type: software
 authors:
   - family-names: "Bui"
