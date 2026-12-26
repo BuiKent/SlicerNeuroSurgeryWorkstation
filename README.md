@@ -3,6 +3,7 @@
 **English** | [Tiếng Việt](README.vi.md)
 
 [![CI](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/actions/workflows/ci.yml/badge.svg)](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/actions/workflows/ci.yml)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25658378-blue.svg)](https://doi.org/10.5281/zenodo.25658378)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.txt)
 [![3D Slicer 5.x](https://img.shields.io/badge/3D%20Slicer-5.x-blue.svg)](https://download.slicer.org)
 [![Languages: EN | VI](https://img.shields.io/badge/UI-English%20%7C%20Ti%E1%BA%BFng%20Vi%E1%BB%87t-orange.svg)](#language-switching-english--vietnamese)
@@ -209,7 +210,20 @@ Headless Slicer module self-test (`TramUNaoTest`, drives real buttons on synthet
 
 ## Citation
 
-If you use this workstation in research or teaching, please cite it with the metadata in [CITATION.cff](CITATION.cff) (GitHub shows a **Cite this repository** button on the right).
+If you use this workstation in research or teaching, please cite it via [CITATION.cff](CITATION.cff) (GitHub shows a **Cite this repository** button on the right) or the permanent Zenodo Concept DOI (**[10.5281/zenodo.25658378](https://doi.org/10.5281/zenodo.25658378)**, which always resolves to the latest release; `v1.0.2` snapshot: [10.5281/zenodo.25658379](https://doi.org/10.5281/zenodo.25658379)):
+
+> Bui, S. V. (2026). *3D Slicer Brain Tumor Surgery Workstation* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25658378
+
+```bibtex
+@software{bui_2026_slicer_neurosurgery_workstation,
+  author    = {Bui, Son Van},
+  title     = {{3D Slicer Brain Tumor Surgery Workstation}},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25658378},
+  url       = {https://doi.org/10.5281/zenodo.25658378}
+}
+```
 
 ---
 

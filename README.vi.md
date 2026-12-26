@@ -3,6 +3,7 @@
 [English](README.md) | **Tiếng Việt**
 
 [![CI](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/actions/workflows/ci.yml/badge.svg)](https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation/actions/workflows/ci.yml)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25658378-blue.svg)](https://doi.org/10.5281/zenodo.25658378)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.txt)
 [![3D Slicer 5.x](https://img.shields.io/badge/3D%20Slicer-5.x-blue.svg)](https://download.slicer.org)
 [![Ngôn ngữ: VI | EN](https://img.shields.io/badge/UI-Ti%E1%BA%BFng%20Vi%E1%BB%87t%20%7C%20English-orange.svg)](#đổi-ngôn-ngữ-giao-diện-việt--anh)
@@ -159,7 +160,9 @@ Kiểm thử tích hợp mô-đun trong 3D Slicer chạy ẩn (`TramUNaoTest`):
 
 ## Trích dẫn
 
-Nếu dùng bộ công cụ trong nghiên cứu hay giảng dạy, xin trích dẫn theo [CITATION.cff](CITATION.cff) (GitHub hiện nút **Cite this repository** ở cột bên phải).
+Nếu dùng bộ công cụ trong nghiên cứu hay giảng dạy, xin trích dẫn theo [CITATION.cff](CITATION.cff) (GitHub hiện nút **Cite this repository** ở cột bên phải) hoặc mã Zenodo DOI cố định (**[10.5281/zenodo.25658378](https://doi.org/10.5281/zenodo.25658378)** — luôn trỏ về phiên bản mới nhất; bản lưu `v1.0.2`: [10.5281/zenodo.25658379](https://doi.org/10.5281/zenodo.25658379)):
+
+> Bui, S. V. (2026). *3D Slicer Brain Tumor Surgery Workstation* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25658378
 
 ---
 

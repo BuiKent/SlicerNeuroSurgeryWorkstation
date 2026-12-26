@@ -14,6 +14,7 @@ authors:
     given-names: "Son Van"
     affiliation: "Department of Neurosurgery and Spine Surgery, Hanoi Medical University Hospital, Hanoi, Vietnam"
     email: "superkent.bui@gmail.com"
+doi: "10.5281/zenodo.25658378"
 repository-code: "https://github.com/BuiKent/SlicerNeuroSurgeryWorkstation"
 license: MIT
 keywords:

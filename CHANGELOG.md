@@ -5,7 +5,7 @@ All notable changes to **3D Slicer Brain Tumor Surgery Workstation** are documen
 ## [1.0.2] - 2026-12-26
 
 ### Added
-- **Zenodo Archival Release**: tagged after enabling the GitHub–Zenodo archival webhook on `BuiKent/SlicerNeuroSurgeryWorkstation` to mint a permanent citable DOI, with updated `CITATION.cff` abstract covering the Open Skull 3D view.
+- **Zenodo Archival Release & Permanent DOI**: archived on Zenodo with permanent Concept DOI [`10.5281/zenodo.25658378`](https://doi.org/10.5281/zenodo.25658378) (`v1.0.2` snapshot DOI: [`10.5281/zenodo.25658379`](https://doi.org/10.5281/zenodo.25658379)), DOI badges in `README.md` / `README.vi.md`, and `doi:` metadata in `CITATION.cff`.
 
 ## [1.0.1] - 2026-12-26
 
